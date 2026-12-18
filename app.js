@@ -11,14 +11,18 @@
   const apiEnabled=!preview&&location.protocol!=="file:";
   let account=null,state=LearningState.get("ml-v2-preview:guest"),key="ml-v2-preview:guest",syncing=false,active="ml",toastTimer;
   let labCleanup=null;
-  const navItems=[["learn","学习路径","M3 5h6v6H3z M13 13h8v8h-8z M6 11v6h7 M16 5h5v5h-5z"],["practice","错题复习","M20 7a8 8 0 1 0 1 9 M20 3v5h-5 M12 8v4l3 2"],["lab","算法实验","M9 3h6 M10 3v7l-6 9h16l-6-9V3 M7 15h10"],["profile","学习档案","M4 20V4h16v16z M8 9h8 M8 13h8 M8 17h5"],["teacher","教师管理","M3 5h18v13H3z M8 22h8 M12 18v4 M8 9h8 M8 13h5"]];
+  const prefKey="ml-v3-preferences";
+  const preferences={collapsed:false,motion:true,large:false,...LearningState.get(prefKey).preferences};
+  function applyPreferences(){document.body.classList.toggle("nav-collapsed",preferences.collapsed);document.body.classList.toggle("no-motion",!preferences.motion);document.body.classList.toggle("large-text",preferences.large);LearningState.put(prefKey,{preferences}); $("menu").setAttribute("aria-expanded",String(!preferences.collapsed));}
+  applyPreferences();
+  const navItems=[["learn","学习路径","M3 5h6v6H3z M13 13h8v8h-8z M6 11v6h7 M16 5h5v5h-5z"],["practice","错题复习","M20 7a8 8 0 1 0 1 9 M20 3v5h-5 M12 8v4l3 2"],["lab","算法实验","M9 3h6 M10 3v7l-6 9h16l-6-9V3 M7 15h10"],["profile","学习档案","M4 20V4h16v16z M8 9h8 M8 13h8 M8 17h5"],["exam","课程考核","M6 3h12v18H6z M9 8h6 M9 12h6 M9 16l2 2 4-4"],["settings","设置","M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2"]];
   function icon(path){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");const p=document.createElementNS(svg.namespaceURI,"path");p.setAttribute("d",path);p.setAttribute("stroke-linecap","round");p.setAttribute("stroke-linejoin","round");svg.append(p);return svg;}
   function toast(msg){clearTimeout(toastTimer);$("toast").textContent=msg;$("toast").classList.add("show");toastTimer=setTimeout(()=>$("toast").classList.remove("show"),3500);}
   function save(){state.activeCourse=active;if(!LearningState.put(key,state))toast("浏览器存储不可用，刷新可能丢失本地记录");refreshStatus();}
   function refreshStatus(){
     $("mode").textContent=account?account.role==="teacher"?"教师账号":account.id+" · 学生":"访客学习";
-    $("account").textContent=preview?"公开体验":account?"退出 "+account.id:"登录";
-    $("sync").textContent=state.pending.length?state.pending.length+" 条待同步":account?"记录已同步或本地可用":"学习记录：本地";
+    $("account").textContent=preview?"访客体验":account?"退出 "+account.id:"登录";
+    $("sync").textContent=state.pending.length?state.pending.length+" 条待同步":account?"同步记录":"本机记录";
   }
   async function request(path,data){
     const options={credentials:"same-origin",headers:{}};
@@ -43,16 +47,17 @@
       if(account?.id!==owner||key!==ownerKey)return;
       // 未提交事件仍保留；服务端结果合并后重新应用这一部分本地预测状态。
       const merged={...res.mastery};
-      for(const ev of state.pending){const q=byId.get(ev.question);if(q)merged[q.id]=LearningState.score(merged[q.id],Science.mark(q,ev.answer));}
+      for(const ev of state.pending){const q=byId.get(ev.question);if(q)merged[q.id]=LearningState.score(merged[q.id],ev.assistance===4?false:Science.mark(q,ev.answer));}
       state.mastery=merged;save();completedSync=true;
     }catch(err){toast("同步未完成，记录保留在本机："+err.message);}
     finally{syncing=false;if(completedSync&&account?.id===owner&&state.pending.length)setTimeout(sync,0);}
   }
-  function record(q,value,ok){
+  function record(q,value,ok,assistance=0){
     state.mastery[q.id]=LearningState.score(state.mastery[q.id],ok);
+    state.practiceLog=(state.practiceLog||[]).concat({question:q.id,correct:ok,assistance,ts:Date.now()}).slice(-2000);
     if(account?.role==="student"){
       const id=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
-      state.pending.push({event_id:id,question:q.id,version:q.version,answer:value});
+      state.pending.push({event_id:id,question:q.id,version:q.version,answer:value,assistance});
     }
     save();void sync();
   }
@@ -91,7 +96,7 @@
     if(!trigger||!c)return;
     trigger.replaceChildren();
     const mark=el("span","course-mark");mark.append(courseMark(c.id));
-    const label=el("span","course-trigger-label");label.append(el("span","course-trigger-name",c.title),el("span","course-trigger-sub","切换课程"));
+    const label=el("span","course-trigger-label");label.append(el("span","course-trigger-name",c.title));
     trigger.append(mark,label,icon("M6 9l6 6 6-6"));
     $("courseMenu").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.course===active)));
   }
@@ -104,7 +109,7 @@
     const chapterProgress=el("div","chapter-progress");chapterProgress.append(el("strong","",count+"/"+ch.units.length),el("span","","关卡完成"));header.append(chapterProgress);
     section.append(header);
     const map=el("div","trail-map");
-    const offset=[39,55,66,54,38,29,44,61],icons=["book","layers","graph","target","distance","nodes","code","test"];
+    const offset=[29,43,61,73,61,43,29,43],icons=["book","layers","graph","target","distance","nodes","code","test"];
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
     svg.setAttribute("viewBox","0 0 1000 "+ch.units.length*110);svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("aria-hidden","true");svg.classList.add("trail-line");
     for(let i=1;i<ch.units.length;i++){
@@ -136,7 +141,7 @@
     }
     const localUnits=c.chapters.flatMap(ch=>ch.units),next=localUnits.find(u=>!completion(u)),sum=summary(c),completed=localUnits.filter(completion).length;
     const grid=el("div","learning-layout"),feed=el("div","learning-feed"),rail=el("aside","learning-rail");
-    const feedHeader=el("div","feed-heading");feedHeader.append(el("h1","","学习路径"),el("span","feed-count",completed+" / "+localUnits.length+" 关"));feed.append(feedHeader);
+    const feedHeader=el("div","feed-heading");feedHeader.append(el("h1","","学习地图"),el("span","feed-count",completed+" / "+localUnits.length+" 关"));feed.append(feedHeader);
     for(const ch of c.chapters.filter(ch=>ch.enabled))feed.append(chapterTrail(ch,next));
     const upcoming=el("details","upcoming-courses"),upcomingHead=el("summary","","后续课程章节");upcoming.append(upcomingHead);
     c.chapters.filter(ch=>!ch.enabled).forEach(ch=>{const row=el("div","locked-row");row.append(icon(glyphs.lock),el("b","",(Number(ch.id))+" · "+ch.title),el("span","small","待开放"));upcoming.append(row);});feed.append(upcoming);
@@ -144,62 +149,53 @@
     nextBox.append(nextIcon,el("div","next-label",next?"下一关":"复习时间"),el("h2","",next?.title||"巩固已学知识"),button(next?"开始学习":"开始复习",()=>next?start(next):goto("practice"),"primary wide"));rail.append(nextBox);
     const progress=card("学习进度"),count=el("div","progress-count");count.append(el("strong","",sum.pct+"%"),el("span","muted",completed+"/"+localUnits.length+" 关已完成"));progress.append(count,bar(sum.pct));
     const statRow=el("div","rail-stat");statRow.append(stat(sum.done,"已答对"),stat(sum.due,"待复习"));progress.append(statRow,button("查看学习档案",()=>goto("profile"),"wide secondary"));rail.append(progress);
-    const review=card("错题与复习");review.append(el("p","muted",sum.due?sum.due+" 道题等待复习":"错题和到期题目将在这里汇集。"),button("进入复习",()=>goto("practice"),"wide secondary"));rail.append(review);
-    const experiment=el("section","rail-experiment"),expIcon=el("span","exp-icon");expIcon.append(icon(glyphs.test));const expText=el("div");expText.append(el("strong","","算法实验"),el("p","muted small","动手调整参数，观察模型变化"));experiment.append(expIcon,expText,button("",()=>goto("lab"),"icon-arrow"));experiment.lastChild.append(icon(glyphs.forward));experiment.lastChild.setAttribute("aria-label","打开算法实验");rail.append(experiment);
+    const review=card("错题与复习");review.append(el("p","muted",sum.due?sum.due+" 道待复习":"暂无待复习题目"),button("进入复习",()=>goto("practice"),"wide secondary"));rail.append(review);
+    const experiment=el("section","rail-experiment"),expIcon=el("span","exp-icon");expIcon.append(icon(glyphs.test));const expText=el("div");expText.append(el("strong","","动手实验"));experiment.append(expIcon,expText,button("",()=>goto("lab"),"icon-arrow"));experiment.lastChild.append(icon(glyphs.forward));experiment.lastChild.setAttribute("aria-label","打开算法实验");rail.append(experiment);
     grid.append(feed,rail);screen.append(grid);
   }
   function start(unit,subset){
     cleanup();document.body.classList.add("lesson-mode");screen.replaceChildren();window.scrollTo(0,0);$("breadcrumb").textContent=unit.title;
-    Quiz.mount(screen,unit,subset||unit.questions,{el,button,record,finish:(done,correct,total)=>{
+    Quiz.mount(screen,unit,subset||unit.questions,{el,button,record,context:q=>byUnit.get(q.unit)||unit,classStats:async q=>apiEnabled&&account?.role==="student"?request("/api/question-stats?id="+encodeURIComponent(q.id)):null,finish:(done,correct,total,assisted)=>{
       if(!done){render();return;}
-      screen.replaceChildren();const c=el("section","lesson-result"),mark=el("div","result-mark");mark.append(icon(glyphs.check));c.append(mark,el("h2","","关卡完成"),el("p","muted",unit.title),el("h1","",correct+" / "+total+" 道答对"),bar(correct/total*100),el("p","muted",correct===total?"全部答对！":"错题已记录，可继续复习。"),button("返回学习路径",()=>goto("learn"),"primary wide"),button("查看错题",()=>goto("practice"),"secondary wide"));screen.append(c);
+      screen.replaceChildren();const c=el("section","lesson-result"),mark=el("div","result-mark");mark.append(icon(glyphs.check));c.append(mark,el("h2","","关卡完成"),el("p","muted",unit.title),el("h1","",correct+" / "+total+" 道答对"),bar(correct/total*100),el("p","muted",assisted?assisted+" 道使用提示或查看答案 · 仅练习记录":correct===total?"全部答对！":"错题已记录，可继续复习。"),button("返回学习路径",()=>goto("learn"),"primary wide"),button("查看错题",()=>goto("practice"),"secondary wide"));screen.append(c);
     }});
   }
   function practice(){
-    head("错题与复习","根据当前掌握记录安排复习，不限制学习次数。");const c=card("待复习"),due=summary(course()).qs.filter(q=>state.mastery[q.id]&&state.mastery[q.id].due<=Date.now()).sort((a,b)=>state.mastery[a.id].due-state.mastery[b.id].due);
+    head("复习清单");const c=card(),due=summary(course()).qs.filter(q=>state.mastery[q.id]&&state.mastery[q.id].due<=Date.now()).sort((a,b)=>state.mastery[a.id].due-state.mastery[b.id].due);
     c.append(el("h1","",due.length+" 道"),button("开始复习",()=>start({title:"本轮复习",lesson:"重新回忆知识点，检查是否理解。"},due.slice(0,8)),"primary"));
     c.lastChild.disabled=!due.length;
     if(!due.length)c.append(el("p","muted","目前没有到期题目。你可以回到学习路径复习任意关卡。"));
     due.slice(0,15).forEach(q=>{const r=el("div","locked-row");r.append(el("span","pill gold",state.mastery[q.id].lastCorrect?"到期":"错题"),el("span","",q.prompt));c.append(r);});screen.append(c);
   }
   function profile(){
-    head("学习档案","记录的是练习表现，不作为正式课程成绩。");const c=course(),sum=summary(c),m=sum.qs.map(q=>state.mastery[q.id]).filter(Boolean),attempts=m.reduce((s,v)=>s+v.attempts,0),correct=m.reduce((s,v)=>s+v.correct,0),box=card(c.title),stats=el("div","stat-grid");
+    head("我的学习记录");const c=course(),sum=summary(c),m=sum.qs.map(q=>state.mastery[q.id]).filter(Boolean),attempts=m.reduce((s,v)=>s+v.attempts,0),correct=m.reduce((s,v)=>s+v.correct,0),box=card(c.title),stats=el("div","stat-grid");
     stats.append(stat(sum.done+"/"+sum.qs.length,"已答对"),stat(attempts,"累计提交"),stat(attempts?Math.round(correct/attempts*100)+"%":"—","练习正确率"),stat(sum.due,"待复习"));box.append(stats);screen.append(box);
     const detail=card("章节进度");c.chapters.filter(ch=>ch.enabled).forEach(ch=>{const qs=ch.units.flatMap(u=>u.questions),n=qs.filter(resolved).length;detail.append(el("h3","",ch.title),el("p","muted small",n+"/"+qs.length+" 已答对"),bar(qs.length?100*n/qs.length:0));});detail.style.marginTop="16px";screen.append(detail);
     detail.append(button("导出个人学习记录",()=>{const blob=new Blob([JSON.stringify({course:c.id,mastery:Object.fromEntries(sum.qs.filter(q=>state.mastery[q.id]).map(q=>[q.id,state.mastery[q.id]]))},null,2)],{type:"application/json"});const a=el("a");a.href=URL.createObjectURL(blob);a.download="学习记录.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);},"secondary"));
   }
-  async function teacher(){
-    head("教师管理","管理学生学习码与课程练习记录。");
-    if(preview){const c=card("教师功能需启动本机服务");c.append(el("p","muted","公开体验版仅保存本浏览器中的练习记录，不联网收集学生数据。正式版本支持学生账号、学习码、作答统计和 CSV 导出。"),button("返回学习路径",()=>goto("learn"),"primary"));screen.append(c);return;}
-    if(account?.role!=="teacher"){const c=card("教师登录后可查看");c.append(button("登录教师账号",()=>openLogin(),"primary"));screen.append(c);return;}
-    const t=card("学生账号"),form=el("form"),label=el("label","","每行一个学号（最多 40 个）"),input=el("textarea");input.rows=3;input.required=true;label.append(input);const submit=el("button","primary","创建学生");submit.type="submit";form.append(label,submit);const codes=el("pre","small");codes.style.whiteSpace="pre-wrap";t.append(form,codes);screen.append(t);
-    form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{const r=await request("/api/students",{ids:input.value});codes.textContent=r.created.map(x=>x.id+"　"+x.code).join("\n")+(r.duplicates.length?"\n已有账号："+r.duplicates.join("、"):"");input.value="";await load();}catch(err){toast(err.message);}finally{submit.disabled=false;}};
-    const records=card("活动与难点"),holder=el("div");records.style.marginTop="16px";records.append(holder);screen.append(records);
-    async function load(){
-      try{const d=await request("/api/dashboard");holder.replaceChildren();const stats=el("div","stat-grid");stats.append(stat(d.students.length,"学生账号"),stat(d.students.reduce((s,x)=>s+x.attempts,0),"作答提交"));holder.append(stats);
-        const a=el("a","secondary","导出学习记录 CSV");a.href="/api/export";a.style.display="inline-block";a.style.margin="12px 0";holder.append(a);
-        const table=el("table"),h=el("tr");["学号","账号","作答数","答对题","管理"].forEach(s=>h.append(el("th","",s)));table.append(h);
-        d.students.forEach(student=>{const r=el("tr");[student.id,student.active?"启用":"停用",student.attempts,student.solved].forEach(s=>r.append(el("td","",s)));const ops=el("td");
-          [["停用","disable"],["启用","enable"],["重置学习码","reset"]].forEach(([label,action])=>{if((action==="disable"&&!student.active)||(action==="enable"&&student.active))return;ops.append(button(label,async()=>{if(action==="reset"&&!confirm("重置将关闭原有会话，继续？"))return;try{const res=await request("/api/student-status",{id:student.id,action});if(res.code)codes.textContent=res.id+"　"+res.code;await load();}catch(e){toast(e.message);}}));});r.append(ops);table.append(r);});const wrapper=el("div","table-wrap");wrapper.append(table);holder.append(wrapper,el("h3","","题目作答情况"));
-        const rows=d.questions.sort((a,b)=>a.correct/a.attempts-b.correct/b.attempts).slice(0,10);rows.forEach(q=>{const item=el("div","locked-row");item.append(el("span","",q.prompt),el("span","pill",Math.round(q.correct/q.attempts*100)+"%"));holder.append(item);});
-        if(!rows.length)holder.append(el("p","muted","学生提交作答后将显示题目正确率。"));
-      }catch(e){holder.textContent=e.message;}
-    }
-    load();
+  function settings(){
+    head("学习设置");
+    const box=card("界面"), rows=[["collapsed","收起侧边栏"],["motion","按键弹性动画"],["large","大字体"]];
+    for(const [id,label] of rows){const row=el("label","setting-row"),toggle=el("input");toggle.type="checkbox";toggle.checked=!!preferences[id];toggle.className="switch";toggle.onchange=()=>{preferences[id]=toggle.checked;applyPreferences();};row.append(el("strong","",label),toggle);box.append(row);}
+    const data=card("学习数据");data.append(button("恢复默认界面",()=>{Object.assign(preferences,{collapsed:false,motion:true,large:false});applyPreferences();render();},"secondary"),
+      button("清除本机访客记录",()=>{if(account)return toast("请先退出账号");if(confirm("清除本机访客练习记录？此操作不可撤销。")){state=LearningState.empty();save();render();}},"danger"));
+    const status=card("账号");status.append(el("p","",preview?"公开体验 · 记录仅保存在本浏览器":account?account.id:"未登录"));
+    if(!preview)status.append(button(account?"退出登录":"学生登录",()=> $("account").click(),"secondary"));
+    screen.append(box,data,status);
   }
   function cleanup(){if(labCleanup){labCleanup();labCleanup=null;}}
   function render(){
-    cleanup();document.body.classList.remove("lesson-mode");screen.replaceChildren();$("sidebar").classList.remove("open");updateCourseUI();$("menu").setAttribute("aria-expanded","false");
+    cleanup();document.body.classList.remove("lesson-mode");screen.replaceChildren();$("sidebar").classList.remove("open");$("shade").hidden=true;updateCourseUI();$("menu").setAttribute("aria-expanded",String(!preferences.collapsed));
     const page=location.hash.slice(1)||"learn";const item=navItems.find(i=>i[0]===page);
     nav.querySelectorAll("a").forEach(a=>a.classList.toggle("active",a.hash==="#"+page));
     $("breadcrumb").textContent=item?.[1]||"学习路径";
-    if(page==="practice")practice();else if(page==="profile")profile();else if(page==="teacher")teacher();else if(page==="lab"){head("算法实验","课堂演示数据与独立专业实验分别提供。");labCleanup=Lab.mount(screen,{el,button,card});}else learn();
+    if(page==="practice")practice();else if(page==="profile")profile();else if(page==="settings")settings();else if(page==="exam")Exam.mount(screen,{el,button,card,request,account,preview,openLogin,toast});else if(page==="lab"){labCleanup=Lab.mount(screen,{el,button,card});}else learn();
   }
-  function openLogin(){if(!apiEnabled){toast("离线预览模式：请启动本机服务进行账号登录");return;}$("authError").textContent="";$("authDialog").showModal();}
+  function openLogin(){if(!apiEnabled){toast("公开体验仅保存本机练习记录");return;}$("authError").textContent="";$("authDialog").showModal();}
   $("cancelLogin").onclick=()=>$("authDialog").close();
-  $("loginForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const r=await request("/api/login",{id:f.get("id"),code:f.get("code")});selectAccount(r.account);$("authDialog").close();e.target.reset();await sync();render();}catch(e){$("authError").textContent=e.message;}};
+  $("loginForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const r=await request("/api/login",{id:f.get("id"),code:f.get("code")});if(r.account.role==="teacher"){location.href="/teacher.html";return;}selectAccount(r.account);$("authDialog").close();e.target.reset();await sync();render();}catch(e){$("authError").textContent=e.message;}};
   $("account").onclick=preview?null:async()=>{if(!account)return openLogin();try{await request("/api/logout",{});selectAccount(null);render();}catch(e){toast(e.message);}};
-  $("sync").onclick=preview?null:()=>sync();$("menu").onclick=()=>{const open=$("sidebar").classList.toggle("open");$("menu").setAttribute("aria-expanded",String(open));};
+  $("sync").onclick=preview?null:()=>sync();$("menu").onclick=()=>{if(matchMedia("(max-width:680px)").matches){const open=$("sidebar").classList.toggle("open");$("shade").hidden=!open;$("menu").setAttribute("aria-expanded",String(open));}else{preferences.collapsed=!preferences.collapsed;applyPreferences();}}; $("shade").onclick=()=>{$("sidebar").classList.remove("open");$("shade").hidden=true;};
   catalog.courses.forEach(c=>{
     const option=el("option","",c.title);option.value=c.id;$("course").append(option);
     const item=button("",()=>{active=c.id;$("course").value=active;save();updateCourseUI();closeCourses();goto("learn");},"course-choice");
@@ -212,9 +208,9 @@
   document.addEventListener("click",e=>{if(!e.target.closest(".course-switcher"))closeCourses();});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeCourses();}});
   active=catalog.courses.some(c=>c.id===state.activeCourse)?state.activeCourse:"ml";$("course").value=active;updateCourseUI();$("course").onchange=()=>{active=$("course").value;save();updateCourseUI();goto("learn");};
-  navItems.forEach(([id,label,path])=>{const a=el("a","nav-link");a.href="#"+id;a.append(icon(path),el("span","",label));nav.append(a);});
+  navItems.forEach(([id,label,path])=>{const a=el("a","nav-link");a.href="#"+id;a.title=label;a.setAttribute("aria-label",label);a.append(icon(path),el("span","",label));nav.append(a);});
   window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0);});window.addEventListener("online",sync);
   // 访客不上传记录；登录后仅同步当前账号自己的队列。
   refreshStatus();render();
-  if(apiEnabled)request("/api/session").then(async res=>{if(res.account){selectAccount(res.account);await sync();render();}}).catch(()=>toast("本地离线模式"));
+  if(apiEnabled)request("/api/session").then(async res=>{if(res.account?.role==="teacher"){location.href="/teacher.html";return;}if(res.account){selectAccount(res.account);await sync();render();}}).catch(()=>toast("本地离线模式"));
 })();

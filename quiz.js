@@ -1,9 +1,9 @@
 (function(){
   "use strict";
   function mount(container,unit,questions,api){
-    let index=0,selection,checked=false,passed=0;
+    let index=0,selection,checked=false,passed=0,help=0,assisted=0,revealed=false;
     const {el,button}=api;
-    function reset(){const q=questions[index];selection=q.type==="m"||q.type==="o"?[]:q.type==="p"?Array(q.items.length).fill(""):null;checked=false;}
+    function reset(){const q=questions[index];selection=q.type==="m"||q.type==="o"?[]:q.type==="p"?Array(q.items.length).fill(""):null;checked=false;help=0;revealed=false;}
     function valid(q){
       if(q.type==="p")return selection.every(Boolean);
       if(q.type==="o")return selection.length===q.options.length;
@@ -62,9 +62,9 @@
       const progress=el("div","progress-bar"),fill=el("span");fill.style.width=((index+(checked?1:0))/questions.length*100)+"%";progress.append(fill);progress.setAttribute("role","progressbar");progress.setAttribute("aria-valuemin","0");progress.setAttribute("aria-valuemax",String(questions.length));progress.setAttribute("aria-valuenow",String(index+(checked?1:0)));
       top.append(progress,el("span","small muted",`${index+1}/${questions.length}`));wrap.append(top);
       const q=questions[index], card=el("section","quiz-body");
-      if(index===0&&unit.lesson){const intro=el("details","lesson");intro.open=true;intro.append(el("summary","","本关知识点"),el("p","",unit.lesson));card.append(intro);}
+      
       const typeNames={s:"单选题",m:"多选题",n:"计算题",f:"填空题",o:"排序题",p:"配对题"};
-      const meta=el("div","quiz-meta");meta.append(el("span","",unit.title),el("span","",typeNames[q.type]));card.append(meta,el("h2","question",q.prompt));
+      const ctx=api.context?.(q)||unit;const meta=el("div","quiz-meta");meta.append(el("span","quiz-location","第 "+Number(q.chapter)+" 章  /  "+ctx.title),el("span","pill",typeNames[q.type]));card.append(meta,el("h2","question",q.prompt));
       if(q.figure)card.append(figure(q.figure));
       const options=el("div","option-grid");let check;
       function update(){check.disabled=!valid(q)||checked;}
@@ -102,23 +102,33 @@
         input.addEventListener("keydown",e=>{if(e.key==="Enter"&&valid(q)&&!checked)check.click();});
       }
       card.append(options);
+      if(!checked){
+        const hints=el("section","hint-area"),head=el("div","hint-head");head.append(el("strong","","需要帮助？"),el("span","small muted",help+" / 3"));
+        const items=QuestionHints(q,ctx);
+        const list=el("div","hint-list");
+        function updateHints(){list.replaceChildren();for(let i=0;i<help;i++){const h=el("div","hint-step");h.append(el("span","hint-number",String(i+1)),el("span","",items[i]));list.append(h);}reveal.hidden=help<3;next.hidden=help===3;head.lastChild.textContent=help+" / 3";}
+        const next=button("提示 "+(help+1),()=>{if(help<3){help++;next.textContent="提示 "+(help+1);updateHints();}},"secondary hint-button");
+        const reveal=button("查看答案",()=>{if(!confirm("查看答案将记为本题未独立答对，仍需自己完成后续练习。"))return;revealed=true;checked=true;assisted++;api.record(q,null,false,4);render();},"secondary hint-button");
+        hints.append(head,list,next,reveal);updateHints();card.append(hints);
+      }
       const footer=el("div","quiz-footer"),actions=el("div","quiz-actions");
       check=button("检查答案",()=>{
         if(checked||!valid(q))return;
-        checked=true;const ok=Science.mark(q,selection);if(ok)passed++;
-        api.record(q,structuredClone(selection),ok);
+        checked=true;const ok=Science.mark(q,selection);if(ok)passed++;if(help)assisted++;
+        api.record(q,structuredClone(selection),ok,help);
         // 重绘选项并禁用，避免重复提交。
         render();
       },"primary");
       if(!checked){actions.append(check);footer.append(actions);update();}
       else{
-        const ok=Science.mark(q,selection);
+        const ok=!revealed&&Science.mark(q,selection);
         footer.classList.add(ok?"success":"wrong");
         const feedback=el("div","feedback"+(ok?"":" wrong"));feedback.setAttribute("role","status");
-        feedback.append(el("strong","",ok?"回答正确！":"正确答案："+answerText(q)),el("p","",q.explanation));footer.append(feedback);
+        feedback.append(el("strong","",revealed?"参考答案："+answerText(q):ok?"回答正确！":"正确答案："+answerText(q)),el("p","",q.explanation));footer.append(feedback);
+        const stats=el("details","class-stats"),summary=el("summary","","查看同学作答统计");stats.append(summary);stats.addEventListener("toggle",async()=>{if(!stats.open||stats.dataset.loaded)return;stats.dataset.loaded="1";try{const result=await api.classStats?.(q);if(!result||!result.available){stats.append(el("p","small muted",result?.reason||"公开体验暂未连接班级数据"));return;}stats.append(el("p","","独立作答 "+result.total+" 人 · 正确率 "+Math.round(result.rate*100)+"%"));for(const item of result.options||[]){const r=el("div","distribution");r.append(el("span","",item.label),el("meter"));r.lastChild.min=0;r.lastChild.max=1;r.lastChild.value=item.count/result.total;r.append(el("b","",Math.round(item.count/result.total*100)+"%"));stats.append(r);}}catch(e){stats.append(el("p","small muted","班级数据暂不可用"));}});card.append(stats);
         actions.append(button(index===questions.length-1?"完成关卡":"继续下一题",()=>{
           index++;
-          if(index>=questions.length){api.finish(true,passed,questions.length);return;}
+          if(index>=questions.length){api.finish(true,passed,questions.length,assisted);return;}
           reset();render();
         },"primary"));footer.append(actions);
       }

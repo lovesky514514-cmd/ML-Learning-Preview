@@ -27,12 +27,33 @@
     return {mean,scale,values:values.map(v=>(v-mean)/scale)};
   }
   function mark(q,value){
-    if(q.type==="n")return String(value).trim()!==""&&Number.isFinite(Number(value))&&Math.abs(Number(value)-q.answer)<=1e-8*Math.max(1,Math.abs(q.answer));
+    if(q.type==="n")return value!==null&&value!==undefined&&String(value).trim()!==""&&Number.isFinite(Number(value))&&Math.abs(Number(value)-q.answer)<=1e-8*Math.max(1,Math.abs(q.answer));
     if(q.type==="f")return q.answer.some(a=>String(value).trim().toLowerCase()===a.trim().toLowerCase());
     if(q.type==="m")return Array.isArray(value)&&JSON.stringify([...new Set(value)].sort((a,b)=>a-b))===JSON.stringify(q.answer);
     if(q.type==="o"||q.type==="p")return JSON.stringify(value)===JSON.stringify(q.answer);
     return value===q.answer;
   }
-  const api={predict,cost,gradient,step,mae,standardize,mark};
+  // Jacobi diagonalization of the symmetric covariance matrix; no external runtime.
+  function pca2(rows){
+    if(rows.length<2||rows[0].length<2)throw new RangeError("至少需要两条多特征记录");
+    const n=rows.length,d=rows[0].length;
+    if(rows.some(r=>r.length!==d||r.some(v=>!Number.isFinite(v))))throw new RangeError("特征矩阵无效");
+    const cols=Array.from({length:d},(_,j)=>standardize(rows.map(r=>r[j])).values);
+    const a=Array.from({length:d},(_,i)=>Array.from({length:d},(_,j)=>cols[i].reduce((sum,v,k)=>sum+v*cols[j][k],0)/(n-1)));
+    const v=Array.from({length:d},(_,i)=>Array.from({length:d},(_,j)=>Number(i===j)));
+    for(let it=0;it<80*d*d;it++){
+      let p=0,q=1;
+      for(let i=0;i<d;i++)for(let j=i+1;j<d;j++)if(Math.abs(a[i][j])>Math.abs(a[p][q])){p=i;q=j;}
+      if(Math.abs(a[p][q])<1e-12)break;
+      const phi=.5*Math.atan2(2*a[p][q],a[q][q]-a[p][p]),c=Math.cos(phi),s=Math.sin(phi),app=a[p][p],aqq=a[q][q],apq=a[p][q];
+      for(let k=0;k<d;k++)if(k!==p&&k!==q){const kp=a[k][p],kq=a[k][q];a[k][p]=a[p][k]=c*kp-s*kq;a[k][q]=a[q][k]=s*kp+c*kq;}
+      a[p][p]=c*c*app-2*s*c*apq+s*s*aqq;a[q][q]=s*s*app+2*s*c*apq+c*c*aqq;a[p][q]=a[q][p]=0;
+      for(let k=0;k<d;k++){const kp=v[k][p],kq=v[k][q];v[k][p]=c*kp-s*kq;v[k][q]=s*kp+c*kq;}
+    }
+    const eig=Array.from({length:d},(_,i)=>({lambda:Math.max(0,a[i][i]),vector:v.map(r=>r[i])})).sort((a,b)=>b.lambda-a.lambda),total=eig.reduce((s,e)=>s+e.lambda,0);
+    const coords=rows.map((_,i)=>eig.slice(0,2).map(e=>e.vector.reduce((sum,x,j)=>sum+x*cols[j][i],0)));
+    return {coords,ratio:total?(eig[0].lambda+eig[1].lambda)/total:0};
+  }
+  const api={predict,cost,gradient,step,mae,standardize,mark,pca2};
   if(typeof module!=="undefined")module.exports=api;else root.Science=api;
 })(typeof window==="undefined"?globalThis:window);
