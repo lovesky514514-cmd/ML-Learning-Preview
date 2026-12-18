@@ -201,8 +201,9 @@
         meta.append(el("span","pill "+(corrected?"green":entry.wrongCount?"wrongbook-red":"gold"),corrected?"已订正":entry.wrongCount?"待巩固":"手动添加"),el("span","small muted",types[q.type]||""),el("span","small muted","答错 "+entry.wrongCount+" 次"));
         main.append(meta,el("strong","wrongbook-prompt",q.prompt),el("span","small muted",byUnit.get(q.unit)?.title||""));
         const actions=el("div","wrongbook-actions");
-        actions.append(button("复习",()=>start({title:"错题复习"},[q]),"secondary"),button("移出",()=>{if(confirm("从错题本移出这道题？历史答题记录不会删除。")){changeBook(q,"remove");refresh();}},"quiet wrongbook-remove"));
-        row.append(main,actions);list.append(row);
+        const normalActions=()=>{actions.replaceChildren(button("复习",()=>start({title:"错题复习"},[q]),"secondary"),button("移出",confirmRemoval,"quiet wrongbook-remove"));};
+        function confirmRemoval(){actions.replaceChildren(button("确认移出",()=>{changeBook(q,"remove");refresh();},"secondary wrongbook-remove"),button("取消",normalActions,"quiet"));actions.firstChild.focus();}
+        normalActions();row.append(main,actions);list.append(row);
       });renderCandidates();
     }
     refresh();

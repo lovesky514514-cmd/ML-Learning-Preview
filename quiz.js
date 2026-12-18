@@ -64,9 +64,11 @@
       meta.append(el("span","quiz-location","第 "+Number(q.chapter)+" 章 / "+ctx.title),el("span","pill",types[q.type]));
       if(item.attempts>0&&!checked)meta.append(el("span","pill gold","重新练习"));
       if(api.inWrongbook&&api.changeBook){
-        const bookmark=button("",()=>{const active=api.inWrongbook(q);if(active&&!confirm("从错题本移出这道题？历史答题记录不会删除。"))return;api.changeBook(q,active?"remove":"add");refreshBookmark();},"quiz-bookmark");
-        function refreshBookmark(){const active=api.inWrongbook(q);bookmark.textContent=active?"✓ 已收录":"＋ 加入错题本";bookmark.setAttribute("aria-pressed",String(active));bookmark.setAttribute("aria-label",active?"移出错题本":"加入错题本");}
-        refreshBookmark();meta.append(bookmark);
+        const bookActions=el("div","quiz-book-actions");let confirming=false;
+        const bookmark=button("",()=>{const active=api.inWrongbook(q);if(active&&!confirming){confirming=true;refreshBookmark();return;}api.changeBook(q,active?"remove":"add");confirming=false;refreshBookmark();},"quiz-bookmark");
+        const cancel=button("取消",()=>{confirming=false;refreshBookmark();bookmark.focus();},"quiet");
+        function refreshBookmark(){const active=api.inWrongbook(q);bookmark.textContent=confirming?"确认移出":active?"✓ 已收录":"＋ 加入错题本";bookmark.setAttribute("aria-pressed",String(active));bookmark.setAttribute("aria-label",confirming?"确认移出错题本":active?"移出错题本":"加入错题本");bookmark.classList.toggle("remove",confirming);cancel.hidden=!confirming;}
+        bookActions.append(bookmark,cancel);refreshBookmark();meta.append(bookActions);
       }
       card.append(meta,el("h2","question",q.prompt));if(q.figure)card.append(figure(q.figure));
       const options=el("div","option-grid");let check;

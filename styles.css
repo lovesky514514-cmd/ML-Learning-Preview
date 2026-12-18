@@ -323,8 +323,8 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:24px;width:min(45
 }
 
 /* Persistent wrongbook: recorded until the learner explicitly removes it. */
-.quiz-bookmark{margin-left:auto;border:1px solid #bddbd6;color:var(--accent2);background:#eff8f4;border-radius:10px;padding:7px 11px;font-size:12px;font-weight:800;white-space:nowrap}
-.quiz-bookmark[aria-pressed=true]{background:#d9f0e8;border-color:#9fcebf}
+.quiz-book-actions{display:flex;align-items:center;gap:5px;margin-left:auto}.quiz-bookmark{border:1px solid #bddbd6;color:var(--accent2);background:#eff8f4;border-radius:10px;padding:7px 11px;font-size:12px;font-weight:800;white-space:nowrap}
+.quiz-bookmark[aria-pressed=true]{background:#d9f0e8;border-color:#9fcebf}.quiz-bookmark.remove{background:#fff0ee;border-color:#edb9b5;color:#a04448}
 .wrongbook-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}
 .wrongbook-count strong{font-size:32px;color:var(--accent);font-weight:850;line-height:1}
 .wrongbook-count span{font-weight:700;color:var(--muted)}
@@ -345,4 +345,4 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:24px;width:min(45
 .wrongbook-candidate{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
 .wrongbook-candidate span{min-width:0;overflow-wrap:anywhere}
 .wrongbook-candidate button{min-height:36px;padding:5px 12px;flex:none}
-@media(max-width:680px){.wrongbook-item{align-items:stretch;flex-direction:column;gap:8px}.wrongbook-actions{justify-content:flex-end}.quiz-bookmark{margin-left:0}.wrongbook-filters .tab{padding:6px 9px;font-size:13px}}
+@media(max-width:680px){.wrongbook-item{align-items:stretch;flex-direction:column;gap:8px}.wrongbook-actions{justify-content:flex-end}.quiz-book-actions{margin-left:0}.wrongbook-filters .tab{padding:6px 9px;font-size:13px}}
