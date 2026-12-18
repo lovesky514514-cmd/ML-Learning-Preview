@@ -24,11 +24,11 @@ export function createScene(host){
     if(kind==="top"){camera.position.set(0,14,.001);}
     else if(kind==="front"){camera.position.set(0,3.0,13.5);}
     else camera.position.set(8.6,8.8,10.8);
-    const aspect=Math.max(.5,host.clientWidth/Math.max(1,host.clientHeight));camera.zoom=aspect<.9?.82:1.25;camera.updateProjectionMatrix();controls.update();draw();
+    const aspect=Math.max(.5,host.clientWidth/Math.max(1,host.clientHeight));camera.zoom=aspect<.9?.82:1.12;camera.updateProjectionMatrix();controls.update();draw();
   }
   function orbit(amount){const angle=.65+amount;camera.position.set(12*Math.sin(angle),8.6,12*Math.cos(angle));controls.update();draw();}
   const reset=()=>preset("iso");
-  const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.zoom=camera.aspect<.9?.82:1.25;camera.updateProjectionMatrix();draw();};
+  const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.zoom=camera.aspect<.9?.82:1.12;camera.updateProjectionMatrix();draw();};
   const observer=new ResizeObserver(resize);observer.observe(host);controls.addEventListener("change",draw);
   controls.addEventListener("start",()=>{orbitStart=camera.position.clone().sub(controls.target).normalize();guideDragging=true;});
   controls.addEventListener("end",()=>{if(guideDragging&&orbitStart&&camera.position.clone().sub(controls.target).normalize().distanceTo(orbitStart)>.035)orbitCallback();guideDragging=false;});

@@ -1,6 +1,7 @@
 (function(){
   "use strict";
   const names={fit:"散点与拟合",surface:"代价曲面",train:"梯度下降",plane:"多特征回归",lift:"非线性特征升维",projection:"多维数据投影"};
+  const chartTitles={fit:"观测点与预测线",surface:"参数空间",train:"训练代价轨迹",plane:"预测平面与残差",lift:"升维前后",projection:"特征投影"};
   const palette={blue:"#3989c6",teal:"#0e8e88",orange:"#d9962d",red:"#c45a61"};
   const three=id=>["surface","plane","lift"].includes(id);
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -23,10 +24,10 @@
     function resetHistory(){model.history=[Science.cost(model.points,model.w,model.b)];}
     function modeUI(){
       modeBar.replaceChildren();modeText=el("strong","","");modeActions=el("div","lab-mode-actions");
-      if(mode==="free"){modeText.textContent=finished?"引导已完成 · 自由探索":"选择实验方式";modeActions.append(button("跟我做",()=>startMode("guide"),"primary"),button("自动演示",()=>startMode("demo"),"secondary"));}
+      if(mode==="free"){modeText.textContent=finished?"引导已完成 · 自由探索":"自由探索";modeActions.append(button("跟我做",()=>startMode("guide"),"primary"),button("自动演示",()=>startMode("demo"),"secondary"));}
       else if(mode==="guide"){const step=scripts()[stepIndex];modeText.textContent="跟我做 · "+(stepIndex+1)+"/"+scripts().length+" "+step.title;modeActions.append(button("退出引导",exitMode,"secondary"));}
       else{modeText.textContent=finished?"自动演示完成":(playing?"正在演示":"演示暂停")+" · "+(stepIndex+1)+"/"+scripts().length+" "+scripts()[stepIndex].title;modeActions.append(button(finished?"重新播放":playing?"暂停":"继续播放",()=>{if(finished)return startMode("demo");if(playing){playing=false;clearTimer();modeUI();}else{playing=true;modeUI();schedule(300);}},"primary"),button("上一步",()=>demoJump(Math.max(0,stepIndex-1)),"secondary"),button("下一步",()=>demoJump(Math.min(scripts().length-1,stepIndex+1)),"secondary"),button("自由探索",exitMode,"quiet"));modeActions.children[1].disabled=stepIndex===0;modeActions.children[2].disabled=stepIndex===scripts().length-1;}
-      modeBar.append(modeText,modeActions);
+      modeBar.append(modeText,modeActions);if(mode==="free"&&three(view)&&!scene)modeActions.querySelectorAll("button").forEach(b=>b.disabled=true);
       controlCard.querySelectorAll("input,select,button").forEach(node=>{node.disabled=mode==="demo"||(model?.pca&&(node===controls.ax?.input||node===controls.ay?.input));});
     }
     function exitMode(){stop();spotlight.hide();mode="free";finished=false;modeUI();}
@@ -76,7 +77,7 @@
     function clipPlot(fn){ctx.save();ctx.beginPath();ctx.rect(axes.L,axes.T,W-axes.L-axes.R,H-axes.T-axes.B);ctx.clip();fn();ctx.restore();}
     function fitDraw(){const {x,y}=plotAxes(ticks(0,6,6),ticks(0,12,6),"输入 x","目标 y");clipPlot(()=>{line(x(0),y(model.b),x(6),y(6*model.w+model.b),palette.orange,3);model.points.forEach(([a,b],i)=>{ctx.setLineDash([4,4]);line(x(a),y(b),x(a),y(model.w*a+model.b),palette.red,i===model.selected2?2.6:1.3);ctx.setLineDash([]);dot(x(a),y(b),palette.blue,i===model.selected2?8:6,true);});});}
     function traceDraw(){const xs=LabModel.iterationTicks(model.history.length-1);const peak=Math.max(.01,...model.history),power=10**Math.floor(Math.log10(peak/4)),inc=Math.ceil(peak*1.15/4/power)*power,ymax=4*inc;const {x,y}=plotAxes(xs,ticks(0,ymax,4),"迭代次数","半均方代价 J");clipPlot(()=>{for(let i=1;i<model.history.length;i++)line(x(i-1),y(model.history[i-1]),x(i),y(model.history[i]),palette.teal,2.5);});dot(x(model.history.length-1),y(model.history.at(-1)),palette.orange,6,true);}
-    function projectionDraw(){const data=pcaData.map((p,i)=>model.pca?[...pca.coords[i],p.cls]:[p.x[model.ax],p.x[model.ay],p.cls]),domain=j=>{const lo=Math.floor(Math.min(...data.map(p=>p[j]))-.15),hi=Math.ceil(Math.max(...data.map(p=>p[j]))+.15);return ticks(lo,hi,Math.min(6,hi-lo));},a=plotAxes(domain(0),domain(1),model.pca?"主成分 PC1":"特征 "+(model.ax+1),model.pca?"主成分 PC2":"特征 "+(model.ay+1));clipPlot(()=>data.forEach(p=>dot(a.x(p[0]),a.y(p[1]),[palette.blue,palette.orange,palette.teal][p[2]],5,true)));}
+    function projectionDraw(){const data=pcaData.map((p,i)=>model.pca?[...pca.coords[i],p.cls]:[p.x[model.ax],p.x[model.ay],p.cls]),domain=j=>{const lo=Math.floor(Math.min(...data.map(p=>p[j]))-.15),hi=Math.ceil(Math.max(...data.map(p=>p[j]))+.15);const step=Math.max(1,Math.ceil((hi-lo)/(W<420?4:6))),start=Math.floor(lo/step)*step,end=Math.ceil(hi/step)*step;return Array.from({length:(end-start)/step+1},(_,i)=>start+i*step);},a=plotAxes(domain(0),domain(1),model.pca?"主成分 PC1":"特征 "+(model.ax+1),model.pca?"主成分 PC2":"特征 "+(model.ay+1));clipPlot(()=>data.forEach(p=>dot(a.x(p[0]),a.y(p[1]),[palette.blue,palette.orange,palette.teal][p[2]],5,true)));}
     function metrics(items){stats.replaceChildren();for(const [label,value] of items){const d=el("div","stat");d.append(el("strong","",typeof value==="number"?fmt(value):value),el("span","",label));stats.append(d);}}
     function residuals(){if(!barArea)return;const values=LabModel.residualSquares(model.points,model.w,model.b),max=Math.max(.001,...values),sel=model.selected2,[x,y]=model.points[sel],pred=model.w*x+model.b;barArea.replaceChildren();const row=el("div","residual-head");row.append(el("strong","","残差平方 e²"),el("span","small muted","点 "+(sel+1)+"：实测 "+fmt(y)+" · 预测 "+fmt(pred)+" · e² "+fmt(values[sel])));barArea.append(row);const bars=el("div","residual-bars");values.forEach((v,i)=>{const b=button("",()=>{model.selected2=i;render();},"residual-bar"+(i===sel?" active":"")),track=el("span","residual-bar-track"),fill=el("i");fill.style.height=v/max*100+"%";track.append(fill);b.append(el("b","",fmt(v)),track,el("span","","点 "+(i+1)));bars.append(b);});barArea.append(bars);}
     function render(){
@@ -97,14 +98,14 @@
     function switchView(id){
       stop();spotlight.hide();observer?.disconnect();scene?.dispose();scene=null;ctx=null;barArea=null;view=id;token++;model=fresh();mode="free";stepIndex=0;frame=0;finished=false;controls={};modeUI();tabs.querySelectorAll("button").forEach(b=>{b.classList.toggle("active",b.dataset.lab===id);b.setAttribute("aria-pressed",String(b.dataset.lab===id));});
       chartCard.replaceChildren();controlCard.replaceChildren();knowledgeCard.replaceChildren();
-      chartHead=el("div","lab-card-heading");chartHead.append(el("h2","",names[id]));chartCard.append(chartHead);host=el("div","lab-view"+(three(id)?" three-view":""));chartCard.append(host);legend=el("div","plot-key");stats=el("div","lab-stats");chartCard.append(legend,stats);
+      chartHead=el("div","lab-card-heading");chartHead.append(el("h2","",chartTitles[id]));chartCard.append(chartHead);host=el("div","lab-view"+(three(id)?" three-view":""));chartCard.append(host);legend=el("div","plot-key");stats=el("div","lab-stats");chartCard.append(legend,stats);
       controlCard.append(el("h2","","操作参数"));notice=el("div","small muted");notice.setAttribute("role","status");const [formula,desc]=LabModel.knowledge[id];knowledgeCard.append(el("h2","","知识点"),el("div","lab-formula",formula),el("p","",desc));
       const tags=items=>items.forEach(([s,c])=>{const t=el("span","",s);t.style.setProperty("--dot",c);legend.append(t);});
       if(three(id)){
         const cameraTools=el("div","camera-tools");chartHead.append(cameraTools);
         for(const [key,label] of [["iso","立体"],["top","俯视"],["front","正视"]])action(key,label,()=>{if(scene){scene.preset(key);advance(key);}},"",cameraTools);
         host.append(el("p","lab-notice","正在准备三维视图…"));const current=token;
-        import("./core/scene3d.js?v=3.1.0").then(mod=>{if(disposed||current!==token)return;host.replaceChildren();try{scene=mod.createScene(host);host.dataset.renderer="webgl";scene.onOrbit(()=>advance("chart"));render();if(mode==="guide")showGuide();}catch(e){host.replaceChildren(el("p","lab-notice","无法初始化 WebGL2，请启用浏览器硬件加速。"));if(mode==="guide")exitMode();}}).catch(()=>{if(current===token)host.replaceChildren(el("p","lab-notice","三维资源加载失败，请刷新后重试。"));});
+        import("./core/scene3d.js?v=3.1.0").then(mod=>{if(disposed||current!==token)return;host.replaceChildren();try{scene=mod.createScene(host);host.dataset.renderer="webgl";scene.onOrbit(()=>advance("chart"));render();modeUI();if(mode==="guide")showGuide();}catch(e){host.replaceChildren(el("p","lab-notice","无法初始化 WebGL2，请启用浏览器硬件加速。"));if(mode==="guide")exitMode();}}).catch(()=>{if(current===token)host.replaceChildren(el("p","lab-notice","三维资源加载失败，请刷新后重试。"));});
       }else{
         plot=el("canvas");plot.setAttribute("aria-label",names[id]+"交互图表");host.append(plot);
         function resize(){if(disposed||!host.isConnected)return;const w=Math.floor(host.clientWidth),h=Math.floor(host.clientHeight);if(w<1||h<1||(w===W&&h===H&&ctx))return;W=w;H=h;const d=Math.min(devicePixelRatio||1,2);plot.width=Math.round(w*d);plot.height=Math.round(h*d);ctx=plot.getContext("2d");ctx.scale(d,d);render();}

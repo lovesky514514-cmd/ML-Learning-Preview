@@ -7,11 +7,11 @@
   const units=catalog.courses.flatMap(c=>c.chapters.flatMap(ch=>ch.units));
   const questions=units.flatMap(u=>u.questions),byId=new Map(questions.map(q=>[q.id,q]));
   const byUnit=new Map(units.map(u=>[u.id,u]));
-  const preview=document.documentElement.dataset.mode==="preview";
+  const preview=document.documentElement.dataset.mode==="preview",qaMode=document.documentElement.dataset.scope==="qa",guestKey=qaMode?"ml-v31-qa:guest":"ml-v2-preview:guest";
   const apiEnabled=!preview&&location.protocol!=="file:";
-  let account=null,state=LearningState.get("ml-v2-preview:guest"),key="ml-v2-preview:guest",syncing=false,active="ml",toastTimer;
+  let account=null,state=LearningState.get(guestKey),key=guestKey,syncing=false,active="ml",toastTimer;
   let labCleanup=null;
-  const prefKey="ml-v3-preferences";
+  const prefKey=qaMode?"ml-v31-qa-preferences":"ml-v3-preferences";
   const preferences={collapsed:false,rightCollapsed:false,motion:true,large:false,...LearningState.get(prefKey).preferences};
   function applyPreferences(){document.body.classList.toggle("nav-collapsed",preferences.collapsed);document.body.classList.toggle("rail-collapsed",preferences.rightCollapsed);document.body.classList.toggle("no-motion",!preferences.motion);document.body.classList.toggle("large-text",preferences.large);LearningState.put(prefKey,{preferences}); $("menu").setAttribute("aria-expanded",String(!preferences.collapsed));}
   applyPreferences();

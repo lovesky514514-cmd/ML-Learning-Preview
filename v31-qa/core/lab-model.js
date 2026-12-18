@@ -9,7 +9,7 @@
   };
   const scripts=Object.fromEntries(Object.entries(steps).map(([k,v])=>[k,v.map(([target,title,text])=>({target,title,text}))]));
   const knowledge={
-    fit:["J = Σ(ŷ − y)² / (2m)","残差 e = y − ŷ；下方每个柱子的高度与 e² 成正比，不受坐标轴像素比例干扰。"],
+    fit:["J = Σ(ŷ − y)² / (2m)","残差 e = y − ŷ；残差平方图中每个柱子的高度与 e² 成正比，不受坐标轴像素比例干扰。"],
     surface:["J(w,b) = Σ(wx + b − y)² / (2m)","曲面高度为代价，橙点是当前参数。谷底对应最小二乘解。"],
     train:["w ← w − α·∂J/∂w；b ← b − α·∂J/∂b","每次同时使用更新前的两个梯度。学习率过大可能导致代价上升。"],
     plane:["ŷ = w₁x₁ + w₂x₂ + b","两个特征共同决定预测值。红线表示实测值与预测平面之间的纵向残差。"],
