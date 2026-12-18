@@ -9,7 +9,7 @@ export function createScene(host){
   const canvas=renderer.domElement;canvas.setAttribute("aria-label","交互式三维图，拖动旋转，滚轮缩放");host.append(canvas);
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(39,1,.1,100),controls=new OrbitControls(camera,canvas),content=new THREE.Group();
   scene.add(content);controls.enableDamping=false;controls.minDistance=5;controls.maxDistance=27;controls.enablePan=false;
-  let labels=[],orbitCallback=()=>{},orbitStart=null,guideDragging=false;
+  let labels=[],orbitCallback=()=>{},viewCallback=()=>{},orbitStart=null,guideDragging=false;
   function draw(){
     camera.updateMatrixWorld();const used=[],w=host.clientWidth,h=host.clientHeight;
     for(const label of [...labels].sort((a,b)=>b.priority-a.priority)){
@@ -29,7 +29,7 @@ export function createScene(host){
   function orbit(amount){const angle=.65+amount;camera.position.set(12*Math.sin(angle),8.6,12*Math.cos(angle));controls.update();draw();}
   const reset=()=>preset("iso");
   const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.zoom=camera.aspect<.9?.82:1.12;camera.updateProjectionMatrix();draw();};
-  const observer=new ResizeObserver(resize);observer.observe(host);controls.addEventListener("change",draw);
+  const observer=new ResizeObserver(resize);observer.observe(host);controls.addEventListener("change",()=>{draw();viewCallback();});
   controls.addEventListener("start",()=>{orbitStart=camera.position.clone().sub(controls.target).normalize();guideDragging=true;});
   controls.addEventListener("end",()=>{if(guideDragging&&orbitStart&&camera.position.clone().sub(controls.target).normalize().distanceTo(orbitStart)>.035)orbitCallback();guideDragging=false;});
   function clear(){for(const l of labels)l.el.remove();labels=[];while(content.children.length){const obj=content.children[0];content.remove(obj);obj.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}}
@@ -70,5 +70,5 @@ export function createScene(host){
     if(t>.995)plane(()=>threshold/7*4.4,colors.teal,.20);draw();
   }
   resize();reset();
-  return {surface,regression,lift,reset,preset,orbit,onOrbit(fn){orbitCallback=fn;},dispose(){observer.disconnect();controls.dispose();clear();renderer.dispose();canvas.remove();}};
+  return {surface,regression,lift,reset,preset,orbit,onOrbit(fn){orbitCallback=fn;},onViewChange(fn){viewCallback=fn;},elevation(){const v=camera.position.clone().sub(controls.target);return Math.asin(v.y/v.length())*180/Math.PI;},dispose(){observer.disconnect();controls.dispose();clear();renderer.dispose();canvas.remove();}};
 }

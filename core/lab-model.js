@@ -16,10 +16,34 @@
     lift:["φ(x₁,x₂) = x₁² + x₂²","内外两圈升维后具有不同的 φ。水平方向的分离平面 φ = 阈值相当于原空间中的圆。"],
     projection:["PC = Xₛ V；Xₛ 为标准化矩阵","坐标投影只保留两个所选特征；PCA 用全部特征的线性组合保留最大方差。"]
   };
+  // 每个实验的三张知识卡片：概念、公式与当前实验读数对应。
+  const cards={
+    fit:[["e","残差","e = y − ŷ","实测值与预测值的差。红色线段表示残差。"],["J","代价函数","J = Σe² / (2m)","所有残差平方的平均值再除以 2，越小表示拟合越好。"],["ŷ","线性预测","ŷ = wx + b","斜率决定直线倾斜程度，截距决定直线高度。"]],
+    surface:[["J","代价曲面","J(w,b) = Σ(wx + b − y)² / (2m)","曲面高度是代价，橙点对应当前参数。"],["w","参数空间","(w, b)","每组斜率、截距在曲面中对应一个点。"],["↓","最小二乘","min J(w,b)","谷底对应残差平方和最小的参数。"]],
+    train:[["α","学习率","w′ = w − α·∂J/∂w","学习率决定每次参数更新的幅度。过大时可能越过谷底。"],["∇","梯度","∂J/∂w = Σ(ŷ − y)x / m","梯度指出代价增加最快的方向，训练沿反方向更新。"],["J","收敛","J = Σ(ŷ − y)² / (2m)","观察迭代后代价是否下降；接近谷底时变化逐渐减小。"]],
+    plane:[["ŷ","多特征预测","ŷ = w₁x₁ + w₂x₂ + b","两个特征共同决定预测平面的高度。"],["e","纵向残差","e = y − ŷ","红线连接实测点与相同特征坐标上的预测点。"],["w","特征权重","(w₁,w₂)","分别改变两个权重，平面沿不同方向倾斜。"]],
+    lift:[["φ","非线性特征","φ = x₁² + x₂²","把距离原点的平方作为新特征，内外两圈在高度上分开。"],["↔","分离阈值","φ > 阈值 → 外圈","调整分离平面高度，比较误分样本的数量。"],["3D","特征升维","(x₁,x₂) → (x₁,x₂,φ)","新特征由原始特征计算得出，不是增加样本。"]],
+    projection:[["x","坐标投影","(x₁,…,x₄) → (xᵢ,xⱼ)","选取两个不同特征，观察同一组样本的分布。"],["PC","主成分分析","PC = XₛV","对标准化数据寻找方差最大的正交方向。"],["%","解释方差","(λ₁+λ₂) / Σλᵢ","前两个主成分保留的方差比例，不等于分类准确率。"]]
+  };
+  function diagnose(view,m,science,{elevation=null,rings=[],axisError=""}={}){
+    if(view==="train"){
+      const j=science.cost(m.points,m.w,m.b),next=science.step(m.points,m.w,m.b,m.rate).cost;
+      if(!Number.isFinite(next)||next>j+Math.max(1e-8,j*1e-7))return {kind:"bad",keys:["rate"],text:"学习率过大 · 下一步代价将上升"};
+      if(m.rate===0)return {kind:"warn",keys:[],text:"学习率为 0 · 参数不会更新"};
+    }
+    if(view==="fit"&&m.points.some(([x])=>m.w*x+m.b<0||m.w*x+m.b>12))return {kind:"bad",keys:[],text:"预测值超出图表范围"};
+    if(["surface","plane","lift"].includes(view)&&elevation!==null&&!(view==="lift"&&m.t===0)){
+      if(Math.abs(elevation)<8)return {kind:"bad",keys:[],text:"观察角度过低 · 高度变化不易辨认"};
+      if(Math.abs(elevation)>82)return {kind:"warn",keys:[],text:"接近俯视 · 可切换至立体视角"};
+    }
+    if(view==="lift"&&m.t===1&&rings.length){const misses=rings.filter(([x,z,c])=>Number(x*x+z*z>m.threshold)!==c).length;if(misses)return {kind:"bad",keys:["threshold"],text:"当前分离阈值 · "+misses+" 个样本误分"};}
+    if(view==="projection"&&axisError)return {kind:"bad",keys:[axisError],text:"横轴和纵轴必须是不同特征"};
+    return {kind:"ok",keys:[],text:view==="train"?"下一步更新不会增加代价":view==="lift"&&m.t===0?"二维观察 · 可开始升维":"当前参数可用"};
+  }
   const fresh=()=>[[1,2],[2,4],[3,4.8],[4,7],[5,8.5]];
   const planePoints=()=>Array.from({length:20},(_,i)=>{const x=(i%5-2)*1.15+.13*Math.sin(i*2),z=(Math.floor(i/5)-1.5)*1.55+.15*Math.cos(i*3);return [x,z,1.35*x+.7*z+2+Math.sin(i*4)*.65];});
   const residualSquares=(points,w,b)=>points.map(([x,y])=>(y-w*x-b)**2);
   function iterationTicks(n){const step=Math.max(1,Math.ceil(n/6)),max=Math.max(6,Math.ceil((n+1)/step)*step);return Array.from({length:Math.floor(max/step)+1},(_,i)=>i*step);}
   function leastSquares(points){const m=points.length,mx=points.reduce((s,p)=>s+p[0],0)/m,my=points.reduce((s,p)=>s+p[1],0)/m,d=points.reduce((s,p)=>s+(p[0]-mx)**2,0);if(d<1e-10)return null;const w=points.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/d;return {w,b:my-w*mx};}
-  const api={scripts,knowledge,fresh,planePoints,residualSquares,iterationTicks,leastSquares};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api;
+  const api={scripts,knowledge,cards,diagnose,fresh,planePoints,residualSquares,iterationTicks,leastSquares};if(typeof module!=="undefined")module.exports=api;else root.LabModel=api;
 })(typeof window==="undefined"?globalThis:window);
