@@ -62,7 +62,7 @@
       const progress=el("div","progress-bar"),fill=el("span");fill.style.width=((index+(checked?1:0))/questions.length*100)+"%";progress.append(fill);progress.setAttribute("role","progressbar");progress.setAttribute("aria-valuemin","0");progress.setAttribute("aria-valuemax",String(questions.length));progress.setAttribute("aria-valuenow",String(index+(checked?1:0)));
       top.append(progress,el("span","small muted",`${index+1}/${questions.length}`));wrap.append(top);
       const q=questions[index], card=el("section","quiz-body");
-      if(index===0&&unit.lesson){const intro=el("details","lesson");intro.append(el("summary","","本关知识点"),el("p","",unit.lesson));card.append(intro);}
+      if(index===0&&unit.lesson){const intro=el("details","lesson");intro.open=true;intro.append(el("summary","","本关知识点"),el("p","",unit.lesson));card.append(intro);}
       const typeNames={s:"单选题",m:"多选题",n:"计算题",f:"填空题",o:"排序题",p:"配对题"};
       const meta=el("div","quiz-meta");meta.append(el("span","",unit.title),el("span","",typeNames[q.type]));card.append(meta,el("h2","question",q.prompt));
       if(q.figure)card.append(figure(q.figure));

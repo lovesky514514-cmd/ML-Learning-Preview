@@ -90,9 +90,9 @@ h1,h2,h3,p{margin-top:0}h1{font-size:29px;line-height:1.35;margin-bottom:10px}h2
 .trail-node.current:hover .node-face{background:#3289a6;color:white}
 .trail-node.completed:hover .node-face{background:#60b7a6;color:white}
 .trail-node:active .node-face{transform:translateY(4px)}
-.node-label{position:absolute;top:50%;transform:translateY(-50%);display:grid;gap:3px;width:158px;line-height:1.4;color:#596d81}
+.node-label{position:absolute;top:50%;transform:translateY(-50%);display:grid;gap:3px;width:184px;line-height:1.4;color:#596d81}
 .label-right .node-label{left:calc(100% + 12px)}.label-left .node-label{right:calc(100% + 12px);text-align:right}
-.node-title{font-size:15px;font-weight:800;color:#4b5a6b;overflow-wrap:anywhere}
+.node-title{font-size:15px;font-weight:800;color:#4b5a6b;overflow-wrap:anywhere;text-wrap:balance}
 .node-status{font-size:12px;color:#8191a2;font-weight:600}
 .trail-node.current .node-title{color:var(--chapter-deep);font-size:16px}.trail-node.current .node-status{color:var(--chapter);font-weight:800}
 .trail-node.completed .node-title{color:#378b80}
