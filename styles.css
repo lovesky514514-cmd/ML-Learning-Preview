@@ -218,7 +218,7 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:24px;width:min(45
 .guide-actions{display:flex;gap:6px;align-items:center}.guide-actions .secondary{padding:6px 12px;min-height:36px}
 .lab-grid{grid-template-columns:minmax(0,1fr) minmax(236px,285px);gap:20px;align-items:start}
 .lab-grid .card{padding:18px}.lab-grid .card h2{font-size:18px;margin-bottom:14px}
-.lab-view{position:relative;min-width:0;min-height:240px;border-radius:15px;overflow:hidden;background:#f1f6f5;border:1px solid #dbe8e5}
+.lab-view{position:relative;min-width:0;min-height:0;border-radius:15px;overflow:hidden;background:#f1f6f5;border:1px solid #dbe8e5}
 .lab-view canvas{display:block;width:100%;height:auto;touch-action:none}
 .three-view{height:clamp(280px,39vw,485px);position:relative}
 .three-view canvas{height:100%!important;width:100%!important;display:block;touch-action:none}
@@ -235,3 +235,5 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:24px;width:min(45
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .exam-score{display:block;font-size:38px;color:var(--accent);margin:8px 0}.teacher-shell form label{display:block;margin-bottom:12px}.teacher-shell form button{margin-top:10px}.teacher-shell pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.lab-controls>button{margin:6px 7px 6px 0;min-height:42px}.lab-controls>select{margin-top:14px}.lab-controls .text-input{font-size:15px}.lab-controls>p:last-child{margin:8px 0 0}

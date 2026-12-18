@@ -19,8 +19,8 @@
       return q.answer.map(i=>q.options[i]).join(q.type==="o"?" → ":"；");
     }
     function figure(kind){
-      const canvas=el("canvas","plot");canvas.width=720;canvas.height=310;
-      const ctx=canvas.getContext("2d"),W=720,H=310,L=56,R=25,T=25,B=45;
+      const canvas=el("canvas","plot"),compact=innerWidth<=680,W=compact?360:720,H=compact?270:310,L=compact?42:56,R=25,T=25,B=45;canvas.width=W;canvas.height=H;
+      const ctx=canvas.getContext("2d");
       const axis=(maxX,maxY,unitX,unitY)=>{
         const x=v=>L+v/maxX*(W-L-R),y=v=>H-B-v/maxY*(H-T-B);
         ctx.fillStyle="#fbfdfd";ctx.fillRect(0,0,W,H);
