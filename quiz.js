@@ -53,18 +53,18 @@
         text("学习率 0.1",L+10,T+19,"#176c70");text("学习率 2.5",L+120,T+19,"#9a661f");
       }
       canvas.setAttribute("aria-label",kind==="slopes"?"两条直线截距均为2，A在B上方且更陡":kind==="distance"?"点P(1,2)与Q(4,6)及其横纵坐标差":kind==="scatter"?"五个房价观测点的散点图":"同一数据下两种步长的真实代价轨迹，0.1下降，2.5上升");
-      const wrap=el("div");wrap.append(canvas,el("p","small muted","教学示意图 · 由代码生成"));return wrap;
+      const wrap=el("div");wrap.append(canvas);return wrap;
     }
     function render(){
       container.replaceChildren();
-      const wrap=el("div","quiz-shell"), top=el("div","quiz-top");
-      top.append(button("退出",()=>{if(index===0||confirm("已提交的记录会保留，退出当前关卡？"))api.finish(false);},"secondary"));
-      const progress=el("div","progress-bar"),fill=el("span");fill.style.width=(index/questions.length*100)+"%";progress.append(fill);
+      const wrap=el("div","quiz-shell"),top=el("div","quiz-top");
+      const exit=button("×",()=>{if(index===0&&!checked||confirm("已提交的记录会保留，退出当前关卡？"))api.finish(false);},"quiz-exit");exit.setAttribute("aria-label","退出关卡");top.append(exit);
+      const progress=el("div","progress-bar"),fill=el("span");fill.style.width=((index+(checked?1:0))/questions.length*100)+"%";progress.append(fill);progress.setAttribute("role","progressbar");progress.setAttribute("aria-valuemin","0");progress.setAttribute("aria-valuemax",String(questions.length));progress.setAttribute("aria-valuenow",String(index+(checked?1:0)));
       top.append(progress,el("span","small muted",`${index+1}/${questions.length}`));wrap.append(top);
-      const q=questions[index], card=el("section","card");
-      if(index===0&&unit.lesson){const intro=el("div","lesson");intro.append(el("h3","",unit.title),el("p","",unit.lesson));card.append(intro);}
+      const q=questions[index], card=el("section","quiz-body");
+      if(index===0&&unit.lesson){const intro=el("details","lesson");intro.append(el("summary","","本关知识点"),el("p","",unit.lesson));card.append(intro);}
       const typeNames={s:"单选题",m:"多选题",n:"计算题",f:"填空题",o:"排序题",p:"配对题"};
-      const meta=el("div","row between");meta.append(el("span","pill",typeNames[q.type]),el("span","small muted",unit.pages?"课件 "+unit.pages+" 页":""));card.append(meta,el("h2","question",q.prompt));
+      const meta=el("div","quiz-meta");meta.append(el("span","",unit.title),el("span","",typeNames[q.type]));card.append(meta,el("h2","question",q.prompt));
       if(q.figure)card.append(figure(q.figure));
       const options=el("div","option-grid");let check;
       function update(){check.disabled=!valid(q)||checked;}
@@ -102,7 +102,7 @@
         input.addEventListener("keydown",e=>{if(e.key==="Enter"&&valid(q)&&!checked)check.click();});
       }
       card.append(options);
-      const actions=el("div","actions");
+      const footer=el("div","quiz-footer"),actions=el("div","quiz-actions");
       check=button("检查答案",()=>{
         if(checked||!valid(q))return;
         checked=true;const ok=Science.mark(q,selection);if(ok)passed++;
@@ -110,18 +110,19 @@
         // 重绘选项并禁用，避免重复提交。
         render();
       },"primary");
-      if(!checked){actions.append(check);card.append(actions);update();}
+      if(!checked){actions.append(check);footer.append(actions);update();}
       else{
         const ok=Science.mark(q,selection);
+        footer.classList.add(ok?"success":"wrong");
         const feedback=el("div","feedback"+(ok?"":" wrong"));feedback.setAttribute("role","status");
-        feedback.append(el("strong","",ok?"回答正确":"正确答案："+answerText(q)),el("p","",q.explanation),el("p","small muted",ok?"已记录本次练习":"已加入复习记录"));card.append(feedback);
+        feedback.append(el("strong","",ok?"回答正确！":"正确答案："+answerText(q)),el("p","",q.explanation));footer.append(feedback);
         actions.append(button(index===questions.length-1?"完成关卡":"继续下一题",()=>{
           index++;
           if(index>=questions.length){api.finish(true,passed,questions.length);return;}
           reset();render();
-        },"primary"));card.append(actions);
+        },"primary"));footer.append(actions);
       }
-      wrap.append(card);container.append(wrap);
+      wrap.append(card,footer);container.append(wrap);
     }
     reset();render();
   }

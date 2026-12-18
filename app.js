@@ -27,7 +27,7 @@
   }
   function selectAccount(acc){
     account=acc;key=acc?"ml-v2:account:"+acc.id:"ml-v2:guest";state=LearningState.get(key);active=catalog.courses.some(c=>c.id===state.activeCourse)?state.activeCourse:"ml";
-    $("course").value=active;refreshStatus();
+    $("course").value=active;updateCourseUI();refreshStatus();
   }
   async function sync(){
     if(!account||account.role!=="student"||syncing||!apiEnabled)return;
@@ -59,7 +59,7 @@
   const resolved=q=>!!state.mastery[q.id]?.correct;
   const completion=u=>u.questions.every(resolved);
   const course=()=>catalog.courses.find(c=>c.id===active);
-  function goto(page){if(location.hash==="#"+page)render();else location.hash=page;}
+  function goto(page){if(location.hash==="#"+page){render();window.scrollTo(0,0);}else location.hash=page;}
   function head(name,desc){const d=el("div","page-header"),box=el("div");box.append(el("h1","",name));if(desc)box.append(el("p","muted",desc));d.append(box);screen.append(d);return d;}
   function card(title){const c=el("section","card");if(title)c.append(el("h2","",title));return c;}
   function bar(x){const d=el("div","progress-bar"),s=el("span");s.style.width=Math.min(100,Math.max(0,x))+"%";d.append(s);return d;}
@@ -70,36 +70,89 @@
     const due=qs.filter(q=>state.mastery[q.id]&&state.mastery[q.id].due<=Date.now()).length;
     return {qs,done,due,pct:qs.length?Math.round(done/qs.length*100):0};
   }
-  function learn(){
-    const c=course();head(c.title,c.description);
-    if(!c.enabled){const box=card("课程尚未开放");box.append(el("p","muted","教师发布课程后即可进入学习，原有课程进度不会受到影响。"),button("返回机器学习",()=>{$("course").value="ml";active="ml";save();render();},"primary"));screen.append(box);return;}
-    const localUnits=c.chapters.flatMap(ch=>ch.units),next=localUnits.find(u=>!completion(u)),sum=summary(c);
-    const grid=el("div","two-col"),left=el("div","stack"),right=el("div","stack"),hero=el("div","hero"),info=el("div");
-    info.append(el("div","small",next?"继续学习":"已完成全部关卡"),el("h2","",next?.title||"巩固已学知识"),el("p","",next?"8 道练习 · 先理解，再验证":"复习到期的知识点"));
-    info.append(button(next?"开始学习":"开始复习",()=>next?start(next):goto("practice"),"primary"));
-    const illustration=el("div","hero-visual");illustration.append(icon("M2 20H22 M3 20V2 M4 17L9 12 14 14 21 4 M17 4H21V8"));hero.append(info,illustration);left.append(hero);
-    c.chapters.filter(ch=>ch.enabled).forEach(ch=>{
-      const section=el("section","card chapter-block"),heading=el("div","chapter-head");
-      heading.append(el("span","chapter-no",ch.id),el("h2","",ch.title),el("span","pill green",ch.units.filter(completion).length+"/"+ch.units.length));section.append(heading);
-      const list=el("div","path-list");
-      ch.units.forEach((u,i)=>{
-        const solved=u.questions.filter(resolved).length,done=completion(u),current=u===next;
-        const row=el("div","path-row "+(done?"done":current?"current":""));
-        const middle=el("div");middle.append(el("h3","",u.title),el("p","",`${solved}/${u.questions.length} 已答对 · ${u.topic}`));
-        row.append(el("span","step-symbol",done?"✓":String(i+1)),middle,button(done?"再练习":current?"学习":"预习",()=>start(u)));list.append(row);
-      });
-      section.append(list);left.append(section);
+  const glyphs={
+    book:"M4 4h6a2 2 0 0 1 2 2v15a3 3 0 0 0-3-3H4z M20 4h-6a2 2 0 0 0-2 2v15a3 3 0 0 1 3-3h5z",
+    layers:"M12 3 3 8l9 5 9-5z M3 12l9 5 9-5 M3 16l9 5 9-5",
+    graph:"M3 20V4 M3 20h18 M6 16l5-4 4 2 6-8 M16 6h5v5",
+    target:"M12 2a10 10 0 1 0 10 10 M12 7a5 5 0 1 0 5 5 M12 12l9-9 M16 3h5v5",
+    distance:"M4 19V5h14 M4 19l14-14 M4 15h4v4 M17 5h3 M18.5 3.5v3",
+    nodes:"M4 5h5v5H4z M16 14h5v5h-5z M7 10v7h9 M10 7h6v7",
+    code:"M8 6 2 12l6 6 M16 6l6 6-6 6 M14 4l-4 16",
+    test:"M9 3h6 M10 3v8l-6 9h16l-6-9V3 M8 16h8",
+    check:"M5 12l5 5L20 7",
+    forward:"M8 5l8 7-8 7",
+    lock:"M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z M12 14v3",
+    spark:"M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z",
+    clock:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 6v6l4 2"
+  };
+  function courseMark(id){return icon(id==="python"?glyphs.code:id==="math"?glyphs.distance:glyphs.graph);}
+  function updateCourseUI(){
+    const c=course(),trigger=$("courseTrigger");
+    if(!trigger||!c)return;
+    trigger.replaceChildren();
+    const mark=el("span","course-mark");mark.append(courseMark(c.id));
+    const label=el("span","course-trigger-label");label.append(el("span","course-trigger-name",c.title),el("span","course-trigger-sub","切换课程"));
+    trigger.append(mark,label,icon("M6 9l6 6 6-6"));
+    $("courseMenu").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.course===active)));
+  }
+  function chapterTrail(ch,next){
+    const section=el("section","trail-section "+(ch.id==="02"?"chapter-two":"chapter-one"));
+    section.id="chapter-"+ch.id;
+    const count=ch.units.filter(completion).length,header=el("div","trail-banner"),title=el("div");
+    title.append(el("div","trail-chapter","第 "+Number(ch.id)+" 章"),el("h2","",ch.title));
+    header.append(title);
+    const chapterProgress=el("div","chapter-progress");chapterProgress.append(el("strong","",count+"/"+ch.units.length),el("span","","关卡完成"));header.append(chapterProgress);
+    section.append(header);
+    const map=el("div","trail-map");
+    const offset=[39,55,66,54,38,29,44,61],icons=["book","layers","graph","target","distance","nodes","code","test"];
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 1000 "+ch.units.length*110);svg.setAttribute("preserveAspectRatio","none");svg.setAttribute("aria-hidden","true");svg.classList.add("trail-line");
+    for(let i=1;i<ch.units.length;i++){
+      const path=document.createElementNS(svg.namespaceURI,"path"),x1=offset[(i-1)%8]*10,x2=offset[i%8]*10,y1=(i-1)*110+55,y2=i*110+55;
+      path.setAttribute("d", "M"+x1+" "+y1+" C"+x1+" "+(y1+55)+" "+x2+" "+(y2-55)+" "+x2+" "+y2);
+      if(completion(ch.units[i-1]))path.classList.add("done");
+      svg.append(path);
+    }
+    map.append(svg);
+    ch.units.forEach((u,i)=>{
+      const solved=u.questions.filter(resolved).length,done=completion(u),current=u===next,pos=offset[i%8];
+      const row=el("div","trail-row");
+      row.style.setProperty("--station-x",pos+"%");
+      const node=button("",()=>start(u),"trail-node "+(done?"completed":current?"current":"upcoming")+(pos>=50?" label-left":" label-right"));
+      node.setAttribute("aria-label",u.title+" · "+(done?"已完成，重新练习":current?"继续学习":"预习")+" · "+solved+"/"+u.questions.length);
+      const face=el("span","node-face");face.append(icon(done?glyphs.check:glyphs[icons[i%8]]));
+      const ring=el("span","node-ring");ring.style.setProperty("--mastery",solved/u.questions.length*100+"%");
+      const label=el("span","node-label");label.append(el("span","node-title",u.title),el("span","node-status",done?"已完成":current?"开始学习  ·  "+solved+"/"+u.questions.length:"第 "+(i+1)+" 关 · "+u.questions.length+" 题"));
+      node.append(ring,face,label);row.append(node);map.append(row);
     });
-    const dashboard=card("学习进度");dashboard.append(el("h2","",sum.pct+"%"),bar(sum.pct));const stats=el("div","stat-grid");
-    stats.style.marginTop="14px";stats.append(stat(sum.done,"已答对题目"),stat(sum.due,"待复习题目"));const link=button("查看学习档案",()=>goto("profile"),"wide secondary");link.style.marginTop="12px";dashboard.append(stats,link);right.append(dashboard);
-    const review=card("复习计划");review.append(el("p","muted",sum.due?`${sum.due} 道题已到复习时间。`:"完成关卡后，错题和到期题目会出现在这里。"),button("进入复习",()=>goto("practice"),"secondary wide"));right.append(review);
-    const locked=card("后续章节");c.chapters.filter(ch=>!ch.enabled).forEach(ch=>{const r=el("div","locked-row");r.append(el("span","pill",ch.id),el("b","",ch.title),el("span","small","待开放"));locked.append(r);});right.append(locked);grid.append(left,right);screen.append(grid);
+    section.append(map);
+    return section;
+  }
+  function learn(){
+    const c=course();
+    if(!c.enabled){
+      head(c.title);
+      const empty=el("section","course-empty"),mark=el("div","empty-mark");mark.append(courseMark(c.id));empty.append(mark,el("h2","","课程尚未开放"),el("p","muted","发布课程后即可开始学习。"),button("返回机器学习",()=>{active="ml";$("course").value=active;save();updateCourseUI();render();},"primary"));screen.append(empty);return;
+    }
+    const localUnits=c.chapters.flatMap(ch=>ch.units),next=localUnits.find(u=>!completion(u)),sum=summary(c),completed=localUnits.filter(completion).length;
+    const grid=el("div","learning-layout"),feed=el("div","learning-feed"),rail=el("aside","learning-rail");
+    const feedHeader=el("div","feed-heading");feedHeader.append(el("h1","","学习路径"),el("span","feed-count",completed+" / "+localUnits.length+" 关"));feed.append(feedHeader);
+    for(const ch of c.chapters.filter(ch=>ch.enabled))feed.append(chapterTrail(ch,next));
+    const upcoming=el("details","upcoming-courses"),upcomingHead=el("summary","","后续课程章节");upcoming.append(upcomingHead);
+    c.chapters.filter(ch=>!ch.enabled).forEach(ch=>{const row=el("div","locked-row");row.append(icon(glyphs.lock),el("b","",(Number(ch.id))+" · "+ch.title),el("span","small","待开放"));upcoming.append(row);});feed.append(upcoming);
+    const nextBox=el("section","next-lesson"),nextIcon=el("span","next-lesson-icon");nextIcon.append(icon(glyphs.spark));
+    nextBox.append(nextIcon,el("div","next-label",next?"下一关":"复习时间"),el("h2","",next?.title||"巩固已学知识"),button(next?"开始学习":"开始复习",()=>next?start(next):goto("practice"),"primary wide"));rail.append(nextBox);
+    const progress=card("学习进度"),count=el("div","progress-count");count.append(el("strong","",sum.pct+"%"),el("span","muted",completed+"/"+localUnits.length+" 关已完成"));progress.append(count,bar(sum.pct));
+    const statRow=el("div","rail-stat");statRow.append(stat(sum.done,"已答对"),stat(sum.due,"待复习"));progress.append(statRow,button("查看学习档案",()=>goto("profile"),"wide secondary"));rail.append(progress);
+    const review=card("错题与复习");review.append(el("p","muted",sum.due?sum.due+" 道题等待复习":"错题和到期题目将在这里汇集。"),button("进入复习",()=>goto("practice"),"wide secondary"));rail.append(review);
+    const experiment=el("section","rail-experiment"),expIcon=el("span","exp-icon");expIcon.append(icon(glyphs.test));const expText=el("div");expText.append(el("strong","","算法实验"),el("p","muted small","动手调整参数，观察模型变化"));experiment.append(expIcon,expText,button("",()=>goto("lab"),"icon-arrow"));experiment.lastChild.append(icon(glyphs.forward));experiment.lastChild.setAttribute("aria-label","打开算法实验");rail.append(experiment);
+    grid.append(feed,rail);screen.append(grid);
   }
   function start(unit,subset){
-    cleanup();screen.replaceChildren();$("breadcrumb").textContent=unit.title;
+    cleanup();document.body.classList.add("lesson-mode");screen.replaceChildren();window.scrollTo(0,0);$("breadcrumb").textContent=unit.title;
     Quiz.mount(screen,unit,subset||unit.questions,{el,button,record,finish:(done,correct,total)=>{
       if(!done){render();return;}
-      screen.replaceChildren();const c=card("关卡完成");c.append(el("p","muted",unit.title),el("h1","",correct+" / "+total+" 道答对"),bar(correct/total*100),el("p","muted","本次错题已记录，可继续复习。"),button("返回学习路径",()=>goto("learn"),"primary"),button("查看错题",()=>goto("practice"),"secondary"));screen.append(c);
+      screen.replaceChildren();const c=el("section","lesson-result"),mark=el("div","result-mark");mark.append(icon(glyphs.check));c.append(mark,el("h2","","关卡完成"),el("p","muted",unit.title),el("h1","",correct+" / "+total+" 道答对"),bar(correct/total*100),el("p","muted",correct===total?"全部答对！":"错题已记录，可继续复习。"),button("返回学习路径",()=>goto("learn"),"primary wide"),button("查看错题",()=>goto("practice"),"secondary wide"));screen.append(c);
     }});
   }
   function practice(){
@@ -136,7 +189,7 @@
   }
   function cleanup(){if(labCleanup){labCleanup();labCleanup=null;}}
   function render(){
-    cleanup();screen.replaceChildren();$("sidebar").classList.remove("open");$("menu").setAttribute("aria-expanded","false");
+    cleanup();document.body.classList.remove("lesson-mode");screen.replaceChildren();$("sidebar").classList.remove("open");updateCourseUI();$("menu").setAttribute("aria-expanded","false");
     const page=location.hash.slice(1)||"learn";const item=navItems.find(i=>i[0]===page);
     nav.querySelectorAll("a").forEach(a=>a.classList.toggle("active",a.hash==="#"+page));
     $("breadcrumb").textContent=item?.[1]||"学习路径";
@@ -147,10 +200,20 @@
   $("loginForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const r=await request("/api/login",{id:f.get("id"),code:f.get("code")});selectAccount(r.account);$("authDialog").close();e.target.reset();await sync();render();}catch(e){$("authError").textContent=e.message;}};
   $("account").onclick=preview?null:async()=>{if(!account)return openLogin();try{await request("/api/logout",{});selectAccount(null);render();}catch(e){toast(e.message);}};
   $("sync").onclick=preview?null:()=>sync();$("menu").onclick=()=>{const open=$("sidebar").classList.toggle("open");$("menu").setAttribute("aria-expanded",String(open));};
-  catalog.courses.forEach(c=>{const o=el("option","",c.title+(c.enabled?"":" · 待开放"));o.value=c.id;$("course").append(o);});
-  active=state.activeCourse||"ml";$("course").value=active;$("course").onchange=()=>{active=$("course").value;save();goto("learn");};
+  catalog.courses.forEach(c=>{
+    const option=el("option","",c.title);option.value=c.id;$("course").append(option);
+    const item=button("",()=>{active=c.id;$("course").value=active;save();updateCourseUI();closeCourses();goto("learn");},"course-choice");
+    item.dataset.course=c.id;item.setAttribute("aria-pressed","false");
+    const mark=el("span","course-mark "+c.id);mark.append(courseMark(c.id));const label=el("span","course-choice-label");
+    label.append(el("strong","",c.title),el("small","",c.enabled?"已开放 · 2 个章节":"待开放"));item.append(mark,label);$("courseMenu").append(item);
+  });
+  function closeCourses(){$("courseMenu").hidden=true;$("courseTrigger").setAttribute("aria-expanded","false");}
+  $("courseTrigger").onclick=()=>{const opened=$("courseMenu").hidden;$("courseMenu").hidden=!opened;$("courseTrigger").setAttribute("aria-expanded",String(opened));};
+  document.addEventListener("click",e=>{if(!e.target.closest(".course-switcher"))closeCourses();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeCourses();}});
+  active=catalog.courses.some(c=>c.id===state.activeCourse)?state.activeCourse:"ml";$("course").value=active;updateCourseUI();$("course").onchange=()=>{active=$("course").value;save();updateCourseUI();goto("learn");};
   navItems.forEach(([id,label,path])=>{const a=el("a","nav-link");a.href="#"+id;a.append(icon(path),el("span","",label));nav.append(a);});
-  window.addEventListener("hashchange",render);window.addEventListener("online",sync);
+  window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0);});window.addEventListener("online",sync);
   // 访客不上传记录；登录后仅同步当前账号自己的队列。
   refreshStatus();render();
   if(apiEnabled)request("/api/session").then(async res=>{if(res.account){selectAccount(res.account);await sync();render();}}).catch(()=>toast("本地离线模式"));

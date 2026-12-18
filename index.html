@@ -4,24 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>机器学习微专业 · 学习平台</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2.1">
 <script defer src="catalog.js"></script>
 <script defer src="core/science.js"></script>
 <script defer src="core/state.js"></script>
 <script defer src="lab.js"></script>
-<script defer src="quiz.js"></script>
-<script defer src="app.js"></script>
+<script defer src="quiz.js?v=2.1"></script>
+<script defer src="app.js?v=2.1"></script>
 </head>
 <body>
 <div class="layout">
 <aside class="sidebar" id="sidebar">
-  <a class="brand" href="#learn"><span class="brand-icon">∴</span><span>机器学习<span class="brand-sub">微专业学习平台</span></span></a>
-  <div class="course-switch"><label for="course">当前课程</label><select id="course"></select></div>
+  <a class="brand" href="#learn"><span class="brand-icon" aria-hidden="true">∴</span><span>机器学习<span class="brand-sub">微专业</span></span></a>
   <nav id="nav" aria-label="主要导航"></nav>
   <div class="sidebar-footer"><span class="status-dot"></span><span id="mode">本地学习</span></div>
 </aside>
 <div class="workspace">
-<header class="topbar"><button class="icon-btn mobile-menu" id="menu" aria-label="展开导航" aria-expanded="false">☰</button><span id="breadcrumb">学习路径</span><span class="top-spacer"></span><span id="sync" class="quiet">学习记录：本地</span><span id="account" class="preview-label">公开体验</span></header>
+<header class="topbar"><button class="icon-btn mobile-menu" id="menu" aria-label="展开导航" aria-expanded="false">☰</button><span id="breadcrumb">学习路径</span><span class="top-spacer"></span><div class="course-switcher"><select id="course" aria-label="当前课程" hidden></select><button id="courseTrigger" class="course-trigger" aria-label="切换课程" aria-haspopup="true" aria-expanded="false"></button><div id="courseMenu" class="course-menu" hidden></div></div><span id="sync" class="quiet">学习记录：本地</span><span id="account" class="preview-label">公开体验</span></header>
 <main id="screen" tabindex="-1"></main>
 </div>
 </div>
