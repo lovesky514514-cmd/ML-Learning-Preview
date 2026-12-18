@@ -1,9 +1,0 @@
-sample_id,load_percent,ambient_temperature_c,inverter_temperature_c
-SIM01,20,24,29.0
-SIM02,30,24,32.1
-SIM03,40,24,35.4
-SIM04,50,24,39.8
-SIM05,60,24,43.2
-SIM06,70,24,47.8
-SIM07,80,24,53.0
-SIM08,90,24,58.3

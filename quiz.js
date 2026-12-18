@@ -1,16 +1,9 @@
 (function(){
   "use strict";
   function mount(container,unit,questions,api){
-    let index=0,selection,checked=false,passed=0,help=0,assisted=0,revealed=false;
-    const {el,button}=api;
-    function reset(){const q=questions[index];selection=q.type==="m"||q.type==="o"?[]:q.type==="p"?Array(q.items.length).fill(""):null;checked=false;help=0;revealed=false;}
-    function valid(q){
-      if(q.type==="p")return selection.every(Boolean);
-      if(q.type==="o")return selection.length===q.options.length;
-      if(q.type==="m")return selection.length>0;
-      if(q.type==="f"||q.type==="n")return selection!==null&&String(selection).trim()!==""&&(q.type!=="n"||Number.isFinite(Number(selection)));
-      return selection!==null;
-    }
+    const {el,button}=api,session=QuizState.create(questions,api.draft);
+    const persist=()=>api.saveDraft?.(session);
+    const types={s:"单选题",m:"多选题",n:"计算题",f:"填空题",o:"排序题",p:"配对题"};
     function answerText(q){
       if(q.type==="s")return q.options[q.answer];
       if(q.type==="n")return String(q.answer);
@@ -55,86 +48,72 @@
       canvas.setAttribute("aria-label",kind==="slopes"?"两条直线截距均为2，A在B上方且更陡":kind==="distance"?"点P(1,2)与Q(4,6)及其横纵坐标差":kind==="scatter"?"五个房价观测点的散点图":"同一数据下两种步长的真实代价轨迹，0.1下降，2.5上升");
       const wrap=el("div");wrap.append(canvas);return wrap;
     }
+    function navigate(i){session.index=i;persist();render();window.scrollTo(0,0);}
     function render(){
+      const index=session.index,q=questions[index],item=session.items[index],checked=item.checked,last=item.last;
+      const valid=()=>QuizState.valid(q,item.value);
       container.replaceChildren();
       const wrap=el("div","quiz-shell"),top=el("div","quiz-top");
-      const exit=button("×",()=>{if(index===0&&!checked||confirm("已提交的记录会保留，退出当前关卡？"))api.finish(false);},"quiz-exit");exit.setAttribute("aria-label","退出关卡");top.append(exit);
-      const progress=el("div","progress-bar"),fill=el("span");fill.style.width=((index+(checked?1:0))/questions.length*100)+"%";progress.append(fill);progress.setAttribute("role","progressbar");progress.setAttribute("aria-valuemin","0");progress.setAttribute("aria-valuemax",String(questions.length));progress.setAttribute("aria-valuenow",String(index+(checked?1:0)));
-      top.append(progress,el("span","small muted",`${index+1}/${questions.length}`));wrap.append(top);
-      const q=questions[index], card=el("section","quiz-body");
-      
-      const typeNames={s:"单选题",m:"多选题",n:"计算题",f:"填空题",o:"排序题",p:"配对题"};
-      const ctx=api.context?.(q)||unit;const meta=el("div","quiz-meta");meta.append(el("span","quiz-location","第 "+Number(q.chapter)+" 章  /  "+ctx.title),el("span","pill",typeNames[q.type]));card.append(meta,el("h2","question",q.prompt));
-      if(q.figure)card.append(figure(q.figure));
+      const exit=button("×",()=>{persist();api.finish(false);},"quiz-exit");exit.setAttribute("aria-label","保存并退出");top.append(exit);
+      const completed=session.items.filter(x=>x.first).length,progress=el("div","progress-bar"),fill=el("span");fill.style.width=completed/questions.length*100+"%";progress.append(fill);
+      progress.setAttribute("role","progressbar");progress.setAttribute("aria-valuemin","0");progress.setAttribute("aria-valuemax",questions.length);progress.setAttribute("aria-valuenow",completed);
+      top.append(progress,el("span","small muted",index+1+" / "+questions.length));wrap.append(top);
+      const jump=el("nav","question-jump");jump.setAttribute("aria-label","题号导航");
+      session.items.forEach((a,i)=>{const b=button(String(i+1),()=>navigate(i),"question-number"+(i===index?" current":"")+(a.first?(a.last?.correct?" good":" bad"):""));b.setAttribute("aria-label","第 "+(i+1)+" 题"+(a.first?(a.last?.correct?"，已答对":"，待改正"):"，待提交"));if(i===index)b.setAttribute("aria-current","step");jump.append(b);});wrap.append(jump);
+      const card=el("section","quiz-body"),ctx=api.context?.(q)||unit,meta=el("div","quiz-meta");
+      meta.append(el("span","quiz-location","第 "+Number(q.chapter)+" 章 / "+ctx.title),el("span","pill",types[q.type]));
+      if(item.attempts>0&&!checked)meta.append(el("span","pill gold","重新练习"));
+      card.append(meta,el("h2","question",q.prompt));if(q.figure)card.append(figure(q.figure));
       const options=el("div","option-grid");let check;
-      function update(){check.disabled=!valid(q)||checked;}
-      if(q.type==="s"||q.type==="m"||q.type==="o"){
-        if(q.type==="o")options.append(el("p","muted small","依次点击步骤完成排序；可重置重排。"));
+      function update(){persist();if(check)check.disabled=!valid()||checked;}
+      function tag(node,good,label){node.classList.add(good?"correct-option":"wrong-option");node.append(el("span","answer-indicator",label));}
+      if(["s","m","o"].includes(q.type)){
+        if(q.type==="o")options.append(el("p","small muted","依次选择步骤，按所选顺序排列。"));
         const list=el("div","option-grid");options.append(list);
-        function refreshOptions(){
+        function refresh(){
           list.replaceChildren();
-          q.options.forEach((label,i)=>{
-            const hit=q.type==="s"?selection===i:selection.includes(i);
-            const item=button("",()=>{
-              if(checked)return;
-              if(q.type==="s")selection=i;
-              if(q.type==="m")selection=hit?selection.filter(x=>x!==i):[...selection,i];
-              if(q.type==="o"&&!hit)selection.push(i);
-              refreshOptions();update();
-            },"option"+(hit?" selected":""));
-            item.setAttribute("aria-pressed",String(hit));item.disabled=checked||(q.type==="o"&&hit);
-            item.append(el("span","option-k",q.type==="o"&&hit?String(selection.indexOf(i)+1):String.fromCharCode(65+i)),el("span","",label));list.append(item);
+          const order=q.type==="o"&&checked&&!last.revealed?[...item.value,...q.options.map((_,i)=>i).filter(i=>!item.value.includes(i))]:q.options.map((_,i)=>i);
+          order.forEach(i=>{
+            const hit=q.type==="s"?item.value===i:item.value.includes(i),pos=q.type==="o"?item.value.indexOf(i):-1;
+            const node=button("",()=>{if(checked)return;if(q.type==="s")item.value=i;else if(q.type==="m")item.value=hit?item.value.filter(v=>v!==i):[...item.value,i];else if(!hit)item.value.push(i);refresh();update();},"option"+(hit?" selected":""));
+            node.disabled=checked||(q.type==="o"&&hit);node.setAttribute("aria-pressed",String(hit));
+            node.append(el("span","option-k",q.type==="o"&&hit?String(pos+1):String.fromCharCode(65+i)),el("span","option-text",q.options[i]));
+            if(checked){
+              if(q.type==="o"){if(last.revealed)tag(node,true,"第 "+(q.answer.indexOf(i)+1)+" 步");else if(hit)tag(node,q.answer[pos]===i,q.answer[pos]===i?"✓ 顺序正确":"✗ 应为第 "+(q.answer.indexOf(i)+1)+" 步");}
+              else{const correct=q.type==="s"?q.answer===i:q.answer.includes(i);if(correct)tag(node,true,hit?"✓ 正确":last.revealed?"✓ 参考答案":"✓ 正确选项");else if(hit)tag(node,false,"✗ 选错");}
+            }list.append(node);
           });
-          if(q.type==="o"&&!checked)list.append(button("重新排序",()=>{selection=[];refreshOptions();update();},"secondary"));
-        }
-        refreshOptions();
+          if(q.type==="o"&&!checked)list.append(button("重新排序",()=>{item.value=[];refresh();update();},"secondary"));
+        }refresh();
       }else if(q.type==="p"){
-        q.items.forEach((label,i)=>{
-          const row=el("label","pair-row");const select=el("select");const blank=el("option","","请选择");blank.value="";select.append(blank);
-          q.options.forEach(v=>{const o=el("option","",v);o.value=v;select.append(o);});
-          select.value=selection[i];select.disabled=checked;select.onchange=()=>{selection[i]=select.value;update();};
-          row.append(el("span","",label),select);options.append(row);
-        });
+        q.items.forEach((label,i)=>{const row=el("div","pair-row"),select=el("select"),blank=el("option","","请选择");blank.value="";select.append(blank);q.options.forEach(v=>{const o=el("option","",v);o.value=v;select.append(o);});select.value=item.value[i];select.disabled=checked;select.setAttribute("aria-label",label);select.onchange=()=>{item.value[i]=select.value;update();};row.append(el("span","",label),select);if(checked){const good=last.revealed||item.value[i]===q.answer[i];tag(row,good,(good?"✓ ":"✗ 正确：")+q.answer[i]);}options.append(row);});
       }else{
-        const input=el("input","text-input");input.type=q.type==="n"?"number":"text";if(q.type==="n")input.step="any";
-        input.placeholder=q.type==="n"?"输入计算结果":"填写答案";input.setAttribute("aria-label","填写答案");input.value=selection??"";input.disabled=checked;
-        input.oninput=()=>{selection=input.value;update();};options.append(input);
-        input.addEventListener("keydown",e=>{if(e.key==="Enter"&&valid(q)&&!checked)check.click();});
+        const field=el("div","input-answer"),input=el("input","text-input");input.type=q.type==="n"?"number":"text";if(q.type==="n")input.step="any";input.placeholder=q.type==="n"?"输入计算结果":"填写答案";input.setAttribute("aria-label","填写答案");input.value=item.value??"";input.disabled=checked;input.oninput=()=>{item.value=input.value;update();};input.addEventListener("keydown",e=>{if(e.key==="Enter"&&valid()&&!checked)check.click();});field.append(input);if(checked)tag(field,last.correct||last.revealed,(last.correct?"✓ 正确":last.revealed?"✓ ":"✗ 正确答案：")+(last.correct?"":answerText(q)));options.append(field);
       }
       card.append(options);
+      function submit(revealed=false){
+        if(checked||(!revealed&&!valid()))return;
+        const a=QuizState.submit(item,!revealed&&Science.mark(q,item.value),revealed);
+        if(!a)return;api.record(q,a.value,a.correct,a.assistance,a.retry);persist();render();
+      }
       if(!checked){
-        const hints=el("section","hint-area"),head=el("div","hint-head");head.append(el("strong","","需要帮助？"),el("span","small muted",help+" / 3"));
-        const items=QuestionHints(q,ctx);
-        const list=el("div","hint-list");
-        function updateHints(){list.replaceChildren();for(let i=0;i<help;i++){const h=el("div","hint-step");h.append(el("span","hint-number",String(i+1)),el("span","",items[i]));list.append(h);}reveal.hidden=help<3;next.hidden=help===3;head.lastChild.textContent=help+" / 3";}
-        const next=button("提示 "+(help+1),()=>{if(help<3){help++;next.textContent="提示 "+(help+1);updateHints();}},"secondary hint-button");
-        const reveal=button("查看答案",()=>{if(!confirm("查看答案将记为本题未独立答对，仍需自己完成后续练习。"))return;revealed=true;checked=true;assisted++;api.record(q,null,false,4);render();},"secondary hint-button");
-        hints.append(head,list,next,reveal);updateHints();card.append(hints);
+        const hints=el("section","hint-area"),head=el("div","hint-head"),list=el("div","hint-list"),texts=QuestionHints(q,ctx);
+        head.append(el("strong","","需要帮助？"),el("span","small muted",item.help+" / 3"));
+        const next=button("提示 "+(item.help+1),()=>{item.help=Math.min(3,item.help+1);persist();refreshHints();},"secondary hint-button");
+        const reveal=button("查看答案",()=>{if(confirm("查看答案将记为未独立答对，之后可重新练习。"))submit(true);},"secondary hint-button");
+        function refreshHints(){list.replaceChildren();for(let i=0;i<item.help;i++){const h=el("div","hint-step");h.append(el("span","hint-number",String(i+1)),el("span","",texts[i]));list.append(h);}next.textContent="提示 "+(item.help+1);head.lastChild.textContent=item.help+" / 3";next.hidden=item.help===3;reveal.hidden=item.help<3;}
+        hints.append(head,list,next,reveal);refreshHints();card.append(hints);
+      }else{
+        const feedback=el("div","quiz-feedback "+(last.correct?"success":"wrong"));feedback.setAttribute("role","status");feedback.append(el("strong","",last.revealed?"参考答案："+answerText(q):last.correct?"✓ 回答正确！":"✗ 回答错误 · 正确答案："+answerText(q)),el("p","",q.explanation));card.append(feedback);
+        const stats=el("details","class-stats");stats.append(el("summary","","查看同学作答统计"));stats.addEventListener("toggle",async()=>{if(!stats.open||stats.dataset.loaded)return;stats.dataset.loaded="1";try{const r=await api.classStats?.(q);if(!r?.available){stats.append(el("p","small muted",r?.reason||"公开体验暂未连接班级数据"));return;}stats.append(el("p","","首次独立作答 "+r.total+" 人 · 正确率 "+Math.round(r.rate*100)+"%"));for(const o of r.options||[]){const row=el("div","distribution"),m=el("meter");m.min=0;m.max=1;m.value=o.count/r.total;row.append(el("span","",o.label),m,el("b","",Math.round(o.count/r.total*100)+"%"));stats.append(row);}}catch{stats.append(el("p","small muted","班级数据暂不可用"));}});card.append(stats);
       }
-      const footer=el("div","quiz-footer"),actions=el("div","quiz-actions");
-      check=button("检查答案",()=>{
-        if(checked||!valid(q))return;
-        checked=true;const ok=Science.mark(q,selection);if(ok)passed++;if(help)assisted++;
-        api.record(q,structuredClone(selection),ok,help);
-        // 重绘选项并禁用，避免重复提交。
-        render();
-      },"primary");
-      if(!checked){actions.append(check);footer.append(actions);update();}
-      else{
-        const ok=!revealed&&Science.mark(q,selection);
-        footer.classList.add(ok?"success":"wrong");
-        const feedback=el("div","feedback"+(ok?"":" wrong"));feedback.setAttribute("role","status");
-        feedback.append(el("strong","",revealed?"参考答案："+answerText(q):ok?"回答正确！":"正确答案："+answerText(q)),el("p","",q.explanation));footer.append(feedback);
-        const stats=el("details","class-stats"),summary=el("summary","","查看同学作答统计");stats.append(summary);stats.addEventListener("toggle",async()=>{if(!stats.open||stats.dataset.loaded)return;stats.dataset.loaded="1";try{const result=await api.classStats?.(q);if(!result||!result.available){stats.append(el("p","small muted",result?.reason||"公开体验暂未连接班级数据"));return;}stats.append(el("p","","独立作答 "+result.total+" 人 · 正确率 "+Math.round(result.rate*100)+"%"));for(const item of result.options||[]){const r=el("div","distribution");r.append(el("span","",item.label),el("meter"));r.lastChild.min=0;r.lastChild.max=1;r.lastChild.value=item.count/result.total;r.append(el("b","",Math.round(item.count/result.total*100)+"%"));stats.append(r);}}catch(e){stats.append(el("p","small muted","班级数据暂不可用"));}});card.append(stats);
-        actions.append(button(index===questions.length-1?"完成关卡":"继续下一题",()=>{
-          index++;
-          if(index>=questions.length){api.finish(true,passed,questions.length,assisted);return;}
-          reset();render();
-        },"primary"));footer.append(actions);
-      }
-      wrap.append(card,footer);container.append(wrap);
-    }
-    reset();render();
+      const footer=el("div","quiz-footer"),prev=button("← 上一题",()=>navigate(index-1),"secondary");prev.disabled=index===0;footer.append(prev);
+      const actions=el("div","quiz-actions");
+      if(checked)actions.append(button("重新答题",()=>{QuizState.retry(item,q);persist();render();},"secondary"));
+      else{check=button("检查答案",()=>submit(),"primary");actions.append(check);update();}
+      const next=button(index===questions.length-1?"完成关卡":"下一题 →",()=>{if(index<questions.length-1)return navigate(index+1);const result=QuizState.result(session);if(!result.complete)return navigate(session.items.findIndex(x=>!x.first));api.clearDraft?.();api.finish(true,result.correct,result.total,result.assisted,result.first);},checked?"primary":"secondary");
+      next.disabled=index===questions.length-1&&!checked&&!item.first;actions.append(next);footer.append(actions);wrap.append(card,footer);container.append(wrap);
+    }render();
   }
   window.Quiz={mount};
 })();

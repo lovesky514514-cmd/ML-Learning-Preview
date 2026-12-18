@@ -1,9 +1,0 @@
-sample_id,water_cement_ratio,curing_days,compressive_strength_mpa
-SIM01,0.40,7,28.0
-SIM02,0.42,7,26.8
-SIM03,0.44,7,25.5
-SIM04,0.46,7,24.1
-SIM05,0.48,7,22.8
-SIM06,0.50,7,20.7
-SIM07,0.52,7,19.5
-SIM08,0.54,7,18.6

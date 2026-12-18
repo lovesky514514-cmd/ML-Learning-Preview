@@ -4,15 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>机器学习微专业 · 学习平台</title>
-<link rel="stylesheet" href="styles.css?v=3.0.4">
-<script defer src="catalog.js?v=3.0.4"></script>
-<script defer src="core/science.js?v=3.0.4"></script>
-<script defer src="core/state.js?v=3.0.4"></script>
-<script defer src="hints.js?v=3.0.4"></script>
-<script defer src="exam.js?v=3.0.4"></script>
-<script defer src="lab.js?v=3.0.4"></script>
-<script defer src="quiz.js?v=3.0.4"></script>
-<script defer src="app.js?v=3.0.4"></script>
+<link rel="stylesheet" href="styles.css?v=3.1.0">
+<script defer src="catalog.js?v=3.1.0"></script>
+<script defer src="core/science.js?v=3.1.0"></script>
+<script defer src="core/state.js?v=3.1.0"></script>
+<script defer src="core/quiz-state.js?v=3.1.0"></script>
+<script defer src="core/guide.js?v=3.1.0"></script>
+<script defer src="core/lab-model.js?v=3.1.0"></script>
+<script defer src="hints.js?v=3.1.0"></script>
+<script defer src="exam.js?v=3.1.0"></script>
+<script defer src="lab.js?v=3.1.0"></script>
+<script defer src="quiz.js?v=3.1.0"></script>
+<script defer src="app.js?v=3.1.0"></script>
 </head>
 <body>
 <div class="layout">
@@ -22,7 +25,7 @@
   <div class="sidebar-footer"><span class="status-dot"></span><span id="mode">本地学习</span></div>
 </aside>
 <div class="workspace">
-<header class="topbar"><button class="icon-btn mobile-menu" id="menu" aria-label="收起或展开导航" aria-expanded="false"><span aria-hidden="true">☰</span></button><span id="breadcrumb" hidden></span><span class="top-spacer"></span><div class="course-switcher"><select id="course" aria-label="当前课程" hidden></select><button id="courseTrigger" class="course-trigger" aria-label="切换课程" aria-haspopup="true" aria-expanded="false"></button><div id="courseMenu" class="course-menu" hidden></div></div><button id="sync" class="quiet">本机记录</button><span id="account" class="account-btn">公开体验</span></header>
+<header class="topbar"><button class="icon-btn mobile-menu" id="menu" aria-label="收起或展开导航" aria-expanded="false"><span aria-hidden="true">☰</span></button><span id="breadcrumb" hidden></span><span class="top-spacer"></span><button id="railToggle" class="icon-btn" aria-label="学习概览" aria-controls="learningRail" aria-expanded="false">▤</button><div class="course-switcher"><select id="course" aria-label="当前课程" hidden></select><button id="courseTrigger" class="course-trigger" aria-label="切换课程" aria-haspopup="true" aria-expanded="false"></button><div id="courseMenu" class="course-menu" hidden></div></div><button id="sync" class="quiet">本机记录</button><button type="button" id="account" class="account-btn">公开体验</button></header>
 <main id="screen" tabindex="-1"></main>
 </div>
 </div>
@@ -33,7 +36,7 @@
 <p id="authError" class="error" role="alert"></p>
 <div class="actions"><button type="button" id="cancelLogin" class="secondary">取消</button><button class="primary" type="submit">登录</button></div></form>
 </dialog>
-<div id="shade" hidden></div>
+<div id="shade" hidden></div><div id="railShade" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
