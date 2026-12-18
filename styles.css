@@ -321,3 +321,28 @@ dialog{border:1px solid var(--line);border-radius:20px;padding:24px;width:min(45
   .lab-mobile-toggle{font-size:12px}
   .lab-workspace .lab-view,.lab-workspace .lab-view.three-view{height:310px}
 }
+
+/* Persistent wrongbook: recorded until the learner explicitly removes it. */
+.quiz-bookmark{margin-left:auto;border:1px solid #bddbd6;color:var(--accent2);background:#eff8f4;border-radius:10px;padding:7px 11px;font-size:12px;font-weight:800;white-space:nowrap}
+.quiz-bookmark[aria-pressed=true]{background:#d9f0e8;border-color:#9fcebf}
+.wrongbook-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.wrongbook-count strong{font-size:32px;color:var(--accent);font-weight:850;line-height:1}
+.wrongbook-count span{font-weight:700;color:var(--muted)}
+.wrongbook-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.wrongbook-list{display:grid;gap:10px}
+.wrongbook-item{border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;align-items:center;gap:16px;justify-content:space-between;background:#fcfefd}
+.wrongbook-info{display:grid;gap:6px;min-width:0;flex:1}
+.wrongbook-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wrongbook-prompt{overflow-wrap:anywhere;font-weight:750;line-height:1.5}
+.wrongbook-red{color:#a93940;background:#fce9e8}
+.wrongbook-actions{display:flex;align-items:center;gap:9px;flex:none}
+.wrongbook-actions .secondary{min-height:38px;padding:6px 13px}
+.wrongbook-remove{color:#a04448;font-weight:700}
+.wrongbook-empty{padding:16px 0;margin:0;text-align:center}
+.wrongbook-picker summary{font-size:16px;font-weight:750;cursor:pointer}
+.wrongbook-picker input{margin:12px 0;font-size:14px;padding:11px 13px}
+.wrongbook-candidates{display:grid;gap:8px}
+.wrongbook-candidate{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
+.wrongbook-candidate span{min-width:0;overflow-wrap:anywhere}
+.wrongbook-candidate button{min-height:36px;padding:5px 12px;flex:none}
+@media(max-width:680px){.wrongbook-item{align-items:stretch;flex-direction:column;gap:8px}.wrongbook-actions{justify-content:flex-end}.quiz-bookmark{margin-left:0}.wrongbook-filters .tab{padding:6px 9px;font-size:13px}}

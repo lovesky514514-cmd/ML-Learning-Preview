@@ -38,7 +38,7 @@
     syncing=true;const owner=account.id,ownerKey=key;let completedSync=false;
     try{
       while(state.pending.length&&account?.id===owner){
-        const event=state.pending[0];await request("/api/attempt",event);
+        const event=state.pending[0];await request(event.kind==="wrongbook"?"/api/wrongbook":"/api/attempt",event);
         if(account?.id!==owner||key!==ownerKey)return;
         state.pending.shift();save();
       }
@@ -46,18 +46,26 @@
       const res=await request("/api/state");
       if(account?.id!==owner||key!==ownerKey)return;
       // 未提交事件仍保留；服务端结果合并后重新应用这一部分本地预测状态。
-      const merged={...res.mastery};
-      for(const ev of state.pending){const q=byId.get(ev.question);if(q)merged[q.id]=LearningState.score(merged[q.id],ev.assistance===4?false:Science.mark(q,ev.answer));}
-      state.mastery=merged;save();completedSync=true;
+      const merged={...res.mastery},book={...res.wrongbook};
+      for(const ev of state.pending){const q=byId.get(ev.question);if(!q)continue;if(ev.kind==="wrongbook"){LearningState.changeWrongbook(book,q.id,ev.action);continue;}const ok=ev.assistance===4?false:Science.mark(q,ev.answer);merged[q.id]=LearningState.score(merged[q.id],ok);if(!ok)LearningState.changeWrongbook(book,q.id,"wrong");}
+      state.mastery=merged;state.wrongbook=book;save();completedSync=true;
     }catch(err){toast("同步未完成，记录保留在本机："+err.message);}
     finally{syncing=false;if(completedSync&&account?.id===owner&&state.pending.length)setTimeout(sync,0);}
+  }
+  function eventId(){return crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");}
+  const inWrongbook=q=>!!state.wrongbook[q.id]?.active;
+  function changeBook(q,action){
+    LearningState.changeWrongbook(state.wrongbook,q.id,action);
+    if(account?.role==="student")state.pending.push({kind:"wrongbook",event_id:eventId(),question:q.id,version:q.version,action});
+    save();void sync();toast(action==="add"?"已加入错题本":"已移出错题本");
   }
   function record(q,value,ok,assistance=0,retry=false){
     retry=retry||!!state.mastery[q.id]?.attempts;
     state.mastery[q.id]=LearningState.score(state.mastery[q.id],ok);
+    if(!ok)LearningState.changeWrongbook(state.wrongbook,q.id,"wrong");
     state.practiceLog=(state.practiceLog||[]).concat({question:q.id,correct:ok,assistance,retry,ts:Date.now()}).slice(-2000);
     if(account?.role==="student"){
-      const id=crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
+      const id=eventId();
       state.pending.push({event_id:id,question:q.id,version:q.version,answer:value,assistance,retry});
     }
     save();void sync();
@@ -73,7 +81,7 @@
   function summary(c){
     const qs=c.chapters.flatMap(ch=>ch.units.flatMap(u=>u.questions));
     const done=qs.filter(resolved).length;
-    const due=qs.filter(q=>state.mastery[q.id]&&state.mastery[q.id].due<=Date.now()).length;
+    const due=qs.filter(inWrongbook).length;
     return {qs,done,due,pct:qs.length?Math.round(done/qs.length*100):0};
   }
   const glyphs={
@@ -156,38 +164,61 @@
     const nextBox=el("section","next-lesson"),nextIcon=el("span","next-lesson-icon");nextIcon.append(icon(glyphs.spark));
     nextBox.append(nextIcon,el("div","next-label",next?"下一关":"复习时间"),el("h2","",next?.title||"巩固已学知识"),button(next?"开始学习":"开始复习",()=>next?start(next):goto("practice"),"primary wide"));railBody.append(nextBox);
     const progress=card("学习进度"),count=el("div","progress-count");count.append(el("strong","",sum.pct+"%"),el("span","muted",completed+"/"+localUnits.length+" 关已完成"));progress.append(count,bar(sum.pct));
-    const statRow=el("div","rail-stat");statRow.append(stat(sum.done,"已答对"),stat(sum.due,"待复习"));progress.append(statRow,button("查看学习档案",()=>goto("profile"),"wide secondary"));railBody.append(progress);
-    const review=card("错题与复习");review.append(el("p","muted",sum.due?sum.due+" 道待复习":"暂无待复习题目"),button("进入复习",()=>goto("practice"),"wide secondary"));railBody.append(review);
+    const statRow=el("div","rail-stat");statRow.append(stat(sum.done,"已答对"),stat(sum.due,"错题本"));progress.append(statRow,button("查看学习档案",()=>goto("profile"),"wide secondary"));railBody.append(progress);
+    const review=card("错题与复习");review.append(el("p","muted",sum.due?sum.due+" 道已收录":"错题本暂无题目"),button("进入复习",()=>goto("practice"),"wide secondary"));railBody.append(review);
     const experiment=el("section","rail-experiment"),expIcon=el("span","exp-icon");expIcon.append(icon(glyphs.test));const expText=el("div");expText.append(el("strong","","动手实验"));experiment.append(expIcon,expText,button("",()=>goto("lab"),"icon-arrow"));experiment.lastChild.append(icon(glyphs.forward));experiment.lastChild.setAttribute("aria-label","打开算法实验");railBody.append(experiment);
     grid.append(feed,rail);screen.append(grid);
   }
   function start(unit,subset){
     cleanup();closeRail();document.body.classList.remove("learn-page");document.body.classList.add("lesson-mode");screen.replaceChildren();window.scrollTo(0,0);$("breadcrumb").textContent=unit.title;
     const qs=subset||unit.questions,draftId=unit.id||"review:"+qs.map(q=>q.id).join(",");state.drafts=state.drafts||{};
-    Quiz.mount(screen,unit,qs,{el,button,record,draft:state.drafts[draftId],saveDraft:d=>{state.drafts[draftId]=d;save();},clearDraft:()=>{delete state.drafts[draftId];save();},context:q=>byUnit.get(q.unit)||unit,classStats:async q=>apiEnabled&&account?.role==="student"?request("/api/question-stats?id="+encodeURIComponent(q.id)):null,finish:(done,correct,total,assisted,first)=>{
+    Quiz.mount(screen,unit,qs,{el,button,record,inWrongbook,changeBook,draft:state.drafts[draftId],saveDraft:d=>{state.drafts[draftId]=d;save();},clearDraft:()=>{delete state.drafts[draftId];save();},context:q=>byUnit.get(q.unit)||unit,classStats:async q=>apiEnabled&&account?.role==="student"?request("/api/question-stats?id="+encodeURIComponent(q.id)):null,finish:(done,correct,total,assisted,first)=>{
       if(!done){render();return;}
       screen.replaceChildren();const c=el("section","lesson-result"),mark=el("div","result-mark");mark.append(icon(glyphs.check));c.append(mark,el("h2","","关卡完成"),el("p","muted",unit.title),el("h1","",correct+" / "+total+" 道答对"),el("p","muted","本轮首次独立答对 "+first+" / "+total+" · 重答不改变首次成绩"),bar(correct/total*100),el("p","muted",assisted?assisted+" 道使用提示或查看答案 · 仅练习记录":correct===total?"全部答对！":"错题已记录，可继续复习。"),button("返回学习路径",()=>goto("learn"),"primary wide"),button("查看错题",()=>goto("practice"),"secondary wide"));screen.append(c);
     }});
   }
   function practice(){
-    head("复习清单");const c=card(),due=summary(course()).qs.filter(q=>state.mastery[q.id]&&state.mastery[q.id].due<=Date.now()).sort((a,b)=>state.mastery[a.id].due-state.mastery[b.id].due);
-    c.append(el("h1","",due.length+" 道"),button("开始复习",()=>start({title:"本轮复习",lesson:"重新回忆知识点，检查是否理解。"},due.slice(0,8)),"primary"));
-    c.lastChild.disabled=!due.length;
-    if(!due.length)c.append(el("p","muted","目前没有到期题目。你可以回到学习路径复习任意关卡。"));
-    due.slice(0,15).forEach(q=>{const r=el("div","locked-row");r.append(el("span","pill gold",state.mastery[q.id].lastCorrect?"到期":"错题"),el("span","",q.prompt));c.append(r);});screen.append(c);
+    head("错题本");
+    const qs=summary(course()).qs,types={s:"单选题",m:"多选题",n:"计算题",f:"填空题",o:"排序题",p:"配对题"};
+    const box=card(),header=el("div","wrongbook-head"),numbers=el("div","wrongbook-count"),list=el("div","wrongbook-list"),filters=el("div","wrongbook-filters");
+    let filter="all";
+    const batch=button("开始复习",()=>{const items=visible().slice(0,8);if(items.length)start({title:"错题复习"},items);},"primary");
+    header.append(numbers,batch);
+    const entries=()=>qs.filter(inWrongbook).sort((a,b)=>Number(!!state.mastery[a.id]?.lastCorrect)-Number(!!state.mastery[b.id]?.lastCorrect)||(state.mastery[a.id]?.last||0)-(state.mastery[b.id]?.last||0));
+    const visible=()=>entries().filter(q=>filter==="all"||filter==="fixed"&&state.mastery[q.id]?.lastCorrect||filter==="pending"&&!state.mastery[q.id]?.lastCorrect||filter==="manual"&&state.wrongbook[q.id].manual);
+    const filterButtons=[["all","全部"],["pending","待巩固"],["fixed","已订正"],["manual","手动添加"]].map(([key,label])=>{const b=button(label,()=>{filter=key;refresh();},"tab");b.dataset.filter=key;filters.append(b);return b;});
+    box.append(header,filters,list);screen.append(box);
+    const picker=el("details","card wrongbook-picker");picker.append(el("summary","","手动添加题目"));
+    const search=el("input","text-input");search.type="search";search.placeholder="搜索题干或知识点";search.setAttribute("aria-label","搜索课程题目");const candidates=el("div","wrongbook-candidates");picker.append(search,candidates);screen.append(picker);
+    const renderCandidates=()=>{const query=search.value.trim().toLowerCase();candidates.replaceChildren();const found=qs.filter(q=>!inWrongbook(q)&&(!query||(q.prompt+" "+(byUnit.get(q.unit)?.title||"")).toLowerCase().includes(query))).slice(0,12);for(const q of found){const r=el("div","wrongbook-candidate");r.append(el("span","",q.prompt),button("添加",()=>{changeBook(q,"add");refresh();},"secondary"));candidates.append(r);}if(!found.length)candidates.append(el("p","muted small","没有匹配的未收录题目"));};
+    search.addEventListener("input",renderCandidates);
+    function refresh(){
+      const all=entries(),shown=visible();numbers.replaceChildren(el("strong","",String(all.length)),el("span",""," 道已收录"));batch.disabled=!shown.length;
+      filterButtons.forEach(b=>{b.classList.toggle("active",b.dataset.filter===filter);b.setAttribute("aria-pressed",String(b.dataset.filter===filter));});
+      list.replaceChildren();
+      if(!shown.length)list.append(el("p","muted wrongbook-empty",all.length?"该分类暂无题目":"答错的题目会自动收录，也可手动添加。"));
+      shown.forEach(q=>{const entry=state.wrongbook[q.id],corrected=!!state.mastery[q.id]?.lastCorrect,row=el("article","wrongbook-item"),main=el("div","wrongbook-info"),meta=el("div","wrongbook-meta");
+        meta.append(el("span","pill "+(corrected?"green":entry.wrongCount?"wrongbook-red":"gold"),corrected?"已订正":entry.wrongCount?"待巩固":"手动添加"),el("span","small muted",types[q.type]||""),el("span","small muted","答错 "+entry.wrongCount+" 次"));
+        main.append(meta,el("strong","wrongbook-prompt",q.prompt),el("span","small muted",byUnit.get(q.unit)?.title||""));
+        const actions=el("div","wrongbook-actions");
+        actions.append(button("复习",()=>start({title:"错题复习"},[q]),"secondary"),button("移出",()=>{if(confirm("从错题本移出这道题？历史答题记录不会删除。")){changeBook(q,"remove");refresh();}},"quiet wrongbook-remove"));
+        row.append(main,actions);list.append(row);
+      });renderCandidates();
+    }
+    refresh();
   }
   function profile(){
     head("我的学习记录");const c=course(),sum=summary(c),m=sum.qs.map(q=>state.mastery[q.id]).filter(Boolean),attempts=m.reduce((s,v)=>s+v.attempts,0),correct=m.reduce((s,v)=>s+v.correct,0),box=card(c.title),stats=el("div","stat-grid");
-    stats.append(stat(sum.done+"/"+sum.qs.length,"已答对"),stat(attempts,"累计提交"),stat(attempts?Math.round(correct/attempts*100)+"%":"—","练习正确率"),stat(sum.due,"待复习"));box.append(stats);screen.append(box);
+    stats.append(stat(sum.done+"/"+sum.qs.length,"已答对"),stat(attempts,"累计提交"),stat(attempts?Math.round(correct/attempts*100)+"%":"—","练习正确率"),stat(sum.due,"错题本"));box.append(stats);screen.append(box);
     const detail=card("章节进度");c.chapters.filter(ch=>ch.enabled).forEach(ch=>{const qs=ch.units.flatMap(u=>u.questions),n=qs.filter(resolved).length;detail.append(el("h3","",ch.title),el("p","muted small",n+"/"+qs.length+" 已答对"),bar(qs.length?100*n/qs.length:0));});detail.style.marginTop="16px";screen.append(detail);
-    detail.append(button("导出个人学习记录",()=>{const blob=new Blob([JSON.stringify({course:c.id,mastery:Object.fromEntries(sum.qs.filter(q=>state.mastery[q.id]).map(q=>[q.id,state.mastery[q.id]]))},null,2)],{type:"application/json"});const a=el("a");a.href=URL.createObjectURL(blob);a.download="学习记录.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);},"secondary"));
+    detail.append(button("导出个人学习记录",()=>{const blob=new Blob([JSON.stringify({course:c.id,mastery:Object.fromEntries(sum.qs.filter(q=>state.mastery[q.id]).map(q=>[q.id,state.mastery[q.id]])),wrongbook:Object.fromEntries(sum.qs.filter(inWrongbook).map(q=>[q.id,state.wrongbook[q.id]]))},null,2)],{type:"application/json"});const a=el("a");a.href=URL.createObjectURL(blob);a.download="学习记录.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);},"secondary"));
   }
   function settings(){
     head("学习设置");
     const box=card("界面"), rows=[["collapsed","收起导航侧栏"],["rightCollapsed","收起学习侧栏"],["motion","按键弹性动画"],["large","大字体"]];
     for(const [id,label] of rows){const row=el("label","setting-row"),toggle=el("input");toggle.type="checkbox";toggle.checked=!!preferences[id];toggle.className="switch";toggle.onchange=()=>{preferences[id]=toggle.checked;applyPreferences();};row.append(el("strong","",label),toggle);box.append(row);}
     const data=card("学习数据");data.append(button("恢复默认界面",()=>{Object.assign(preferences,{collapsed:false,rightCollapsed:false,labCollapsed:false,motion:true,large:false});applyPreferences();render();},"secondary"),
-      button("清除本机访客记录",()=>{if(account)return toast("请先退出账号");if(confirm("清除本机访客练习记录？此操作不可撤销。")){state=LearningState.empty();save();render();}},"danger"));
+      button("清除本机学习记录（保留错题本）",()=>{if(account)return toast("请先退出账号");if(confirm("清除本机访客练习记录？错题本将保留，此操作不可撤销。")){const kept=state.wrongbook;state=LearningState.empty();state.wrongbook=kept;save();render();}},"danger"));
     const status=card("账号");status.append(el("p","",preview?"公开体验 · 记录仅保存在本浏览器":account?account.id:"未登录"));
     if(!preview)status.append(button(account?"退出登录":"学生登录",()=> $("account").click(),"secondary"));
     screen.append(box,data,status);
