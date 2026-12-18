@@ -12,7 +12,7 @@
   let account=null,state=LearningState.get(guestKey),key=guestKey,syncing=false,active="ml",toastTimer;
   let labCleanup=null;
   const prefKey=qaMode?"ml-v31-qa-preferences":"ml-v3-preferences";
-  const preferences={collapsed:false,rightCollapsed:false,motion:true,large:false,...LearningState.get(prefKey).preferences};
+  const preferences={collapsed:false,rightCollapsed:false,labCollapsed:false,motion:true,large:false,...LearningState.get(prefKey).preferences};
   function applyPreferences(){document.body.classList.toggle("nav-collapsed",preferences.collapsed);document.body.classList.toggle("rail-collapsed",preferences.rightCollapsed);document.body.classList.toggle("no-motion",!preferences.motion);document.body.classList.toggle("large-text",preferences.large);LearningState.put(prefKey,{preferences}); $("menu").setAttribute("aria-expanded",String(!preferences.collapsed));}
   applyPreferences();
   const navItems=[["learn","学习路径","M3 5h6v6H3z M13 13h8v8h-8z M6 11v6h7 M16 5h5v5h-5z"],["practice","错题复习","M20 7a8 8 0 1 0 1 9 M20 3v5h-5 M12 8v4l3 2"],["lab","算法实验","M9 3h6 M10 3v7l-6 9h16l-6-9V3 M7 15h10"],["profile","学习档案","M4 20V4h16v16z M8 9h8 M8 13h8 M8 17h5"],["exam","课程考核","M6 3h12v18H6z M9 8h6 M9 12h6 M9 16l2 2 4-4"],["settings","设置","M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2"]];
@@ -186,7 +186,7 @@
     head("学习设置");
     const box=card("界面"), rows=[["collapsed","收起导航侧栏"],["rightCollapsed","收起学习侧栏"],["motion","按键弹性动画"],["large","大字体"]];
     for(const [id,label] of rows){const row=el("label","setting-row"),toggle=el("input");toggle.type="checkbox";toggle.checked=!!preferences[id];toggle.className="switch";toggle.onchange=()=>{preferences[id]=toggle.checked;applyPreferences();};row.append(el("strong","",label),toggle);box.append(row);}
-    const data=card("学习数据");data.append(button("恢复默认界面",()=>{Object.assign(preferences,{collapsed:false,rightCollapsed:false,motion:true,large:false});applyPreferences();render();},"secondary"),
+    const data=card("学习数据");data.append(button("恢复默认界面",()=>{Object.assign(preferences,{collapsed:false,rightCollapsed:false,labCollapsed:false,motion:true,large:false});applyPreferences();render();},"secondary"),
       button("清除本机访客记录",()=>{if(account)return toast("请先退出账号");if(confirm("清除本机访客练习记录？此操作不可撤销。")){state=LearningState.empty();save();render();}},"danger"));
     const status=card("账号");status.append(el("p","",preview?"公开体验 · 记录仅保存在本浏览器":account?account.id:"未登录"));
     if(!preview)status.append(button(account?"退出登录":"学生登录",()=> $("account").click(),"secondary"));
@@ -198,7 +198,7 @@
     const page=location.hash.slice(1)||"learn";const item=navItems.find(i=>i[0]===page);
     nav.querySelectorAll("a").forEach(a=>a.classList.toggle("active",a.hash==="#"+page));
     $("breadcrumb").textContent=item?.[1]||"学习路径";
-    if(page==="practice")practice();else if(page==="profile")profile();else if(page==="settings")settings();else if(page==="exam")Exam.mount(screen,{el,button,card,request,account,preview,openLogin,toast});else if(page==="lab"){labCleanup=Lab.mount(screen,{el,button,card});}else learn();
+    if(page==="practice")practice();else if(page==="profile")profile();else if(page==="settings")settings();else if(page==="exam")Exam.mount(screen,{el,button,card,request,account,preview,openLogin,toast});else if(page==="lab"){labCleanup=Lab.mount(screen,{el,button,card,panelPreference:()=>preferences.labCollapsed,savePanelPreference:collapsed=>{preferences.labCollapsed=collapsed;applyPreferences();}});}else learn();
   }
   function openLogin(){if(!apiEnabled){toast("公开体验仅保存本机练习记录");return;}$("authError").textContent="";$("authDialog").showModal();}
   $("cancelLogin").onclick=()=>$("authDialog").close();

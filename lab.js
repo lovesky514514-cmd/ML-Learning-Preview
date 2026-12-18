@@ -5,13 +5,42 @@
   const palette={blue:"#3989c6",teal:"#0e8e88",orange:"#d9962d",red:"#c45a61"};
   const three=id=>["surface","plane","lift"].includes(id);
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  function mount(container,{el,button,card}){
+  function mount(container,{el,button,card,panelPreference=()=>false,savePanelPreference=()=>{}}){
     let view="fit",mode="free",stepIndex=0,playing=false,finished=false,disposed=false,token=0,timer=null,training=null,animation=null,scene=null,observer=null,drag=null,ctx=null,W=0,H=0,plot=null,axes=null;
     let model,controls={},host,stats,notice,barArea,legend,modeText,modeActions,chartHead;
     const spotlight=Spotlight.create(),pcaData=Array.from({length:75},(_,i)=>{const c=i%3,u=Math.sin(i*3.5),v=Math.cos(i*1.87);return {cls:c,x:[c*1.7+u,v+c*.4,u-v+c*.5,Math.sin(i*.6)+c*1.2]};}),pca=Science.pca2(pcaData.map(p=>p.x));
     const rings=Array.from({length:60},(_,i)=>{const cls=Number(i>=30),a=i%30*Math.PI*2/30,r=(cls?2.3:.95)+Math.sin(i*2.7)*.12;return [r*Math.cos(a),r*Math.sin(a),cls];});
-    const title=el("div","lab-head");title.append(el("h1","","算法实验室"));container.append(title);
-    const tabs=el("div","lab-tabs"),modeBar=el("section","lab-mode-bar"),grid=el("div","lab-grid"),chartCard=card(),side=el("aside","lab-side"),controlCard=card(),knowledgeCard=card();controlCard.classList.add("lab-controls");knowledgeCard.classList.add("lab-knowledge");side.append(controlCard,knowledgeCard);grid.append(chartCard,side);container.append(tabs,modeBar,grid);
+    const narrow=matchMedia("(max-width:1000px)");
+    let panelCollapsed=panelPreference(),drawerOpen=false;
+    container.classList.add("lab-workspace");
+    const title=el("div","lab-head"),mobileToggle=button("操作参数",togglePanel,"secondary lab-mobile-toggle");
+    title.append(el("h1","","算法实验室"),mobileToggle);container.append(title);
+    const tabs=el("div","lab-tabs"),modeBar=el("section","lab-mode-bar"),grid=el("div","lab-grid"),chartCard=card(),side=el("aside","lab-side"),controlCard=card(),knowledgeCard=card();
+    side.id="labPanel";side.setAttribute("aria-label","实验参数侧栏");
+    const panelHead=el("div","lab-panel-heading"),panelBody=el("div","lab-panel-body"),panelToggle=button("",togglePanel,"icon-btn lab-panel-toggle"),panelTitle=el("strong","","操作参数"),mini=el("span","lab-panel-mini","参数"),shade=el("div","lab-panel-shade");
+    // The panel is independent of the chart; tab changes replace its contents, not the rail.
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS(svg.namespaceURI,"path");
+    svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d","M4 5h16v14H4z M14 5v14 M7 9h4 M7 13h4");path.setAttribute("stroke-linecap","round");path.setAttribute("stroke-linejoin","round");svg.append(path);panelToggle.append(svg);
+    for(const b of [mobileToggle,panelToggle])b.setAttribute("aria-controls","labPanel");
+    panelHead.append(panelTitle,panelToggle);controlCard.classList.add("lab-controls");knowledgeCard.classList.add("lab-knowledge");
+    panelBody.append(controlCard,knowledgeCard);side.append(panelHead,panelBody,mini);grid.append(chartCard);container.append(tabs,modeBar,grid,shade,side);
+    shade.hidden=true;shade.onclick=()=>{drawerOpen=false;refreshPanel();mobileToggle.focus();};
+    function guideNeedsPanel(){if(mode!=="guide")return false;const target=scripts()[stepIndex]?.target,node=controls[target]?.input||controls[target];return !!node&&side.contains(node);}
+    function refreshPanel(){
+      const required=guideNeedsPanel(),expanded=narrow.matches?(mode==="guide"?required:drawerOpen):(!panelCollapsed||required);
+      container.classList.toggle("lab-panel-collapsed",!narrow.matches&&!expanded);
+      container.classList.toggle("lab-panel-open",narrow.matches&&expanded);
+      side.hidden=narrow.matches&&!expanded;panelBody.hidden=!expanded;panelTitle.hidden=!expanded;mini.hidden=expanded||narrow.matches;
+      panelToggle.setAttribute("aria-expanded",String(expanded));panelToggle.setAttribute("aria-label",expanded?"收起实验参数侧栏":"展开实验参数侧栏");panelToggle.title=expanded?"收起参数":"展开参数";
+      mobileToggle.setAttribute("aria-expanded",String(expanded));shade.hidden=!(narrow.matches&&expanded&&mode!=="guide");
+    }
+    function togglePanel(){
+      if(narrow.matches){drawerOpen=!drawerOpen;refreshPanel();(drawerOpen?panelToggle:mobileToggle).focus();}
+      else{panelCollapsed=!panelCollapsed;savePanelPreference(panelCollapsed);refreshPanel();}
+    }
+    function onViewport(){drawerOpen=false;refreshPanel();if(mode==="guide")requestAnimationFrame(showGuide);}
+    function onEscape(e){if(e.key==="Escape"&&narrow.matches&&drawerOpen&&mode!=="guide"){drawerOpen=false;refreshPanel();mobileToggle.focus();}}
+    narrow.addEventListener("change",onViewport);document.addEventListener("keydown",onEscape);
     const foot=card("课堂独立实验");foot.style.marginTop="18px";
     for(const [name,file] of [["材料方向","第二章独立实验_材料方向.zip"],["电子方向","第二章独立实验_电子方向.zip"]]){const preview=document.documentElement.dataset.mode==="preview",row=el("div","assignment"),a=el("a","secondary",preview?"下载模拟 CSV":"下载实验包"),actual=preview?(name==="材料方向"?"material-demo.csv":"electronics-demo.csv"):file;a.href="downloads/"+actual;a.download=actual;row.append(el("strong","",name),a);foot.append(row);}container.append(foot);
     function fresh(){return {points:LabModel.fresh(),w:0,b:1,rate:.03,history:[Science.cost(LabModel.fresh(),0,1)],points3:LabModel.planePoints(),w1:.5,w2:.5,b3:0,selected:0,selected2:0,t:0,threshold:3.6,ax:0,ay:1,pca:false};}
@@ -28,19 +57,23 @@
       else if(mode==="guide"){const step=scripts()[stepIndex];modeText.textContent="跟我做 · "+(stepIndex+1)+"/"+scripts().length+" "+step.title;modeActions.append(button("退出引导",exitMode,"secondary"));}
       else{modeText.textContent=finished?"自动演示完成":(playing?"正在演示":"演示暂停")+" · "+(stepIndex+1)+"/"+scripts().length+" "+scripts()[stepIndex].title;modeActions.append(button(finished?"重新播放":playing?"暂停":"继续播放",()=>{if(finished)return startMode("demo");if(playing){playing=false;clearTimer();modeUI();}else{playing=true;modeUI();schedule(300);}},"primary"),button("上一步",()=>demoJump(Math.max(0,stepIndex-1)),"secondary"),button("下一步",()=>demoJump(Math.min(scripts().length-1,stepIndex+1)),"secondary"),button("自由探索",exitMode,"quiet"));modeActions.children[1].disabled=stepIndex===0;modeActions.children[2].disabled=stepIndex===scripts().length-1;}
       modeBar.append(modeText,modeActions);if(mode==="free"&&three(view)&&!scene)modeActions.querySelectorAll("button").forEach(b=>b.disabled=true);
+      refreshPanel();
       controlCard.querySelectorAll("input,select,button").forEach(node=>{node.disabled=mode==="demo"||(model?.pca&&(node===controls.ax?.input||node===controls.ay?.input));});
     }
     function exitMode(){stop();spotlight.hide();mode="free";finished=false;modeUI();}
     function showGuide(){
       if(mode!=="guide"||disposed)return;const step=scripts()[stepIndex],target=step.target==="chart"?host.querySelector("canvas"):controls[step.target]?.input||controls[step.target];
-      if(!target){modeText.textContent="正在准备实验视图…";return;}spotlight.show(target,step,stepIndex,scripts().length,exitMode);
+      if(!target){modeText.textContent="正在准备实验视图…";return;}
+      refreshPanel();
+      if(side.contains(target)){const a=target.getBoundingClientRect(),b=panelBody.getBoundingClientRect();if(a.top<b.top+6||a.bottom>b.bottom-6)target.scrollIntoView({block:"nearest",behavior:"instant"});}
+      spotlight.show(target,step,stepIndex,scripts().length,exitMode);
     }
     function advance(target){
       if(mode!=="guide"||scripts()[stepIndex].target!==target)return;
       if(stepIndex===scripts().length-1){spotlight.hide();mode="free";finished=true;modeUI();return;}
       stepIndex++;modeUI();requestAnimationFrame(showGuide);
     }
-    function startMode(next){stop();spotlight.hide();model=fresh();mode=next;finished=false;stepIndex=0;frame=0;syncControls();if(scene)scene.reset();render();modeUI();if(next==="guide")showGuide();else{playing=true;modeUI();schedule(700);}}
+    function startMode(next){stop();spotlight.hide();drawerOpen=false;model=fresh();mode=next;finished=false;stepIndex=0;frame=0;syncControls();if(scene)scene.reset();render();modeUI();if(next==="guide")showGuide();else{playing=true;modeUI();schedule(700);}}
     function syncControls(){for(const [key,control] of Object.entries(controls)){if(control?.set&&key in model)control.set(model[key]);}controls.obs?.set(model.points3[model.selected][2]);if(controls.pca)controls.pca.checked=model.pca;}
     function demoAction(i,frame=1){
       if(view==="fit"){if(i===0){model.points[1]=[2,4+1.6*frame];model.selected2=1;resetHistory();}if(i===1){model.w=1.45*frame;resetHistory();}if(i===2)autoFit(false);}
@@ -99,7 +132,7 @@
       stop();spotlight.hide();observer?.disconnect();scene?.dispose();scene=null;ctx=null;barArea=null;view=id;token++;model=fresh();mode="free";stepIndex=0;frame=0;finished=false;controls={};modeUI();tabs.querySelectorAll("button").forEach(b=>{b.classList.toggle("active",b.dataset.lab===id);b.setAttribute("aria-pressed",String(b.dataset.lab===id));});
       chartCard.replaceChildren();controlCard.replaceChildren();knowledgeCard.replaceChildren();
       chartHead=el("div","lab-card-heading");chartHead.append(el("h2","",chartTitles[id]));chartCard.append(chartHead);host=el("div","lab-view"+(three(id)?" three-view":""));chartCard.append(host);legend=el("div","plot-key");stats=el("div","lab-stats");chartCard.append(legend,stats);
-      controlCard.append(el("h2","","操作参数"));notice=el("div","small muted");notice.setAttribute("role","status");const [formula,desc]=LabModel.knowledge[id];knowledgeCard.append(el("h2","","知识点"),el("div","lab-formula",formula),el("p","",desc));
+      panelBody.scrollTop=0;notice=el("div","small muted");notice.setAttribute("role","status");const [formula,desc]=LabModel.knowledge[id];knowledgeCard.append(el("h2","","知识点"),el("div","lab-formula",formula),el("p","",desc));
       const tags=items=>items.forEach(([s,c])=>{const t=el("span","",s);t.style.setProperty("--dot",c);legend.append(t);});
       if(three(id)){
         const cameraTools=el("div","camera-tools");chartHead.append(cameraTools);
@@ -125,7 +158,7 @@
     }
     for(const [id,name] of Object.entries(names)){const b=button(name,()=>switchView(id),"tab");b.dataset.lab=id;tabs.append(b);}
     switchView("fit");
-    return ()=>{disposed=true;token++;stop();spotlight.dispose();observer?.disconnect();scene?.dispose();};
+    return ()=>{disposed=true;token++;stop();spotlight.dispose();observer?.disconnect();scene?.dispose();narrow.removeEventListener("change",onViewport);document.removeEventListener("keydown",onEscape);container.classList.remove("lab-workspace","lab-panel-collapsed","lab-panel-open");};
   }
   window.Lab={mount};
 })();
