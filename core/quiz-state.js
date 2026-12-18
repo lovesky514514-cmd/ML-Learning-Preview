@@ -1,25 +1,65 @@
-(function(root){
-  const clone=v=>JSON.parse(JSON.stringify(v));
-  const initial=q=>q.type==="m"||q.type==="o"?[]:q.type==="p"?q.items.map(()=> ""):null;
-  function create(questions,saved){
-    const signature=questions.map(q=>q.id+":"+q.version).join("|");
-    if(saved?.signature===signature&&saved.items?.length===questions.length)return clone(saved);
-    return {signature,index:0,items:questions.map(q=>({value:initial(q),help:0,checked:false,first:null,last:null,attempts:0}))};
+(function(root) {
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const initial = q => q.type ==="m" || q.type ==="o"?[]: q.type ==="p"?q.items.map(() => ""): null;
+  // 题号和题目版本组成草稿签名，题库变更后不复用旧草稿。
+  function create(questions, saved) {
+    const signature = questions.map(q => q.id+":"+q.version).join("|");
+    if(saved?.signature ===signature && Array.isArray(saved.items) && saved.items.length ===questions.length &&
+    Number.isInteger(saved.index) && saved.index>=0 && saved.index<questions.length &&
+    saved.items.every((item, i) => item && Number.isInteger(item.attempts) && item.attempts>=0 &&
+    Number.isInteger(item.help) && item.help>=0 && item.help<=3 && typeof item.checked ==="boolean" &&
+    (!item.checked || item.last) && (!["m", "o", "p"].includes(questions[i].type) || Array.isArray(item.value))))return clone(saved);
+    return {
+      signature,
+      index: 0,
+      items: questions.map(q => ({value: initial(q), help: 0, checked: false, first: null, last: null, attempts: 0}))
+    };
   }
-  function submit(item,correct,revealed=false){
+  // 保留首次提交快照，之后的重答只更新最近一次记录。
+  function submit(item, correct, revealed = false) {
     if(item.checked)return null;
-    const attempt={value:clone(revealed?null:item.value),correct:!!correct,assistance:revealed?4:item.help,revealed,retry:item.attempts>0};
-    item.attempts++;item.checked=true;item.last=attempt;if(!item.first)item.first=clone(attempt);
+    const attempt = {
+      value: clone(revealed?null: item.value),
+      correct: !!correct,
+      assistance: revealed?4: item.help,
+      revealed,
+      retry: item.attempts>0
+    };
+    item.attempts++;
+    item.checked = true;
+    item.last = attempt;
+    if(!item.first)item.first = clone(attempt);
     return attempt;
   }
-  function retry(item,q){if(!item.checked)return false;item.checked=false;item.value=initial(q);return true;}
-  function valid(q,v){
-    if(q.type==="p")return Array.isArray(v)&&v.every(Boolean);
-    if(q.type==="o")return v.length===q.options.length;
-    if(q.type==="m")return v.length>0;
-    if(q.type==="f"||q.type==="n")return v!==null&&String(v).trim()!==""&&(q.type!=="n"||Number.isFinite(Number(v)));
-    return v!==null;
+  // 重答清空当前输入，但不覆盖首次成绩或提示记录。
+  function retry(item, q) {
+    if(!item.checked)return false;
+    item.checked = false;
+    item.value = initial(q);
+    return true;
   }
-  function result(session){const items=session.items;return {complete:items.every(x=>x.first),first:items.filter(x=>x.first?.correct&&x.first.assistance===0).length,correct:items.filter(x=>x.last?.correct).length,assisted:items.filter(x=>x.first?.assistance>0).length,total:items.length};}
-  const api={create,submit,retry,valid,result};if(typeof module!=="undefined")module.exports=api;else root.QuizState=api;
-})(typeof window==="undefined"?globalThis:window);
+  // 校验输入类型、完整性与选项范围，防止异常草稿导致崩溃。
+  function valid(q, v) {
+    if(q.type ==="p")return Array.isArray(v) && v.length ===(q.items?.length ?? v.length) && v.length>0 && v.every(x => typeof x ==="string" && x.trim() !=="" && (!q.options || q.options.includes(x)));
+    if(q.type ==="o" || q.type ==="m") {
+      if(!Array.isArray(v) || !v.length || new Set(v).size !==v.length)return false;
+      if(q.options && v.some(i => !Number.isInteger(i) || i<0 || i>=q.options.length))return false;
+      return q.type ==="m" || v.length ===q.options.length;
+    }
+    if(q.type ==="f" || q.type ==="n")return v !==null && v !==undefined && String(v).trim() !=="" && (q.type !=="n" || Number.isFinite(Number(v)));
+    return v !==null && v !==undefined && (q.type !=="s" || Number.isInteger(v) && (!q.options || v>=0 && v<q.options.length));
+  }
+  // 独立正确率只统计未使用提示的首次提交。
+  function result(session) {
+    const items = session.items;
+    return {
+      complete: items.every(x => x.first),
+      first: items.filter(x => x.first?.correct && x.first.assistance ===0).length,
+      correct: items.filter(x => x.last?.correct).length,
+      assisted: items.filter(x => x.first?.assistance>0).length,
+      total: items.length
+    };
+  }
+  const api = {create, submit, retry, valid, result};
+  if(typeof module !=="undefined")module.exports = api; else root.QuizState = api;
+})(typeof window ==="undefined"?globalThis: window);

@@ -1,3 +1,4 @@
+// 公开练习题库：题目版本与答案仅用于本地教学判分。
 window.COURSE_CATALOG = {
   "version": "2.0-alpha.1",
   "courses": [
