@@ -9,7 +9,7 @@
     const rect=(node,x,y,w,h)=>Object.assign(node.style,{left:x+"px",top:y+"px",width:Math.max(0,w)+"px",height:Math.max(0,h)+"px"});
     function position(){
       if(!active||!target?.isConnected)return;
-      const r=target.getBoundingClientRect(),W=innerWidth,H=innerHeight,pad=4,x=Math.max(0,r.left-pad),y=Math.max(0,r.top-pad),right=Math.min(W,r.right+pad),bottom=Math.min(H,r.bottom+pad);
+      const r=target.getBoundingClientRect(),W=document.documentElement.clientWidth,H=document.documentElement.clientHeight,pad=4,x=Math.max(0,r.left-pad),y=Math.max(0,r.top-pad),right=Math.min(W,r.right+pad),bottom=Math.min(H,r.bottom+pad);
       rect(panels[0],0,0,W,y);rect(panels[1],0,bottom,W,H-bottom);rect(panels[2],0,y,x,bottom-y);rect(panels[3],right,y,W-right,bottom-y);rect(ring,x,y,right-x,bottom-y);
       const rw=tip.offsetWidth,rh=tip.offsetHeight;let tx=Math.max(12,Math.min(W-rw-12,x)),ty;
       if(H-bottom>=rh+14)ty=bottom+12;else if(y>=rh+14)ty=y-rh-12;else if(W-right>=rw+14){tx=right+12;ty=Math.max(12,Math.min(H-rh-12,y));}else if(x>=rw+14){tx=x-rw-12;ty=Math.max(12,Math.min(H-rh-12,y));}else{ty=Math.max(12,Math.min(H-rh-12,bottom-rh));}
