@@ -194,8 +194,8 @@
   function openLogin(){if(!apiEnabled){toast("公开体验仅保存本机练习记录");return;}$("authError").textContent="";$("authDialog").showModal();}
   $("cancelLogin").onclick=()=>$("authDialog").close();
   $("loginForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{const r=await request("/api/login",{id:f.get("id"),code:f.get("code")});if(r.account.role==="teacher"){location.href="/teacher.html";return;}selectAccount(r.account);$("authDialog").close();e.target.reset();await sync();render();}catch(e){$("authError").textContent=e.message;}};
-  $("account").onclick=preview?null:async()=>{if(!account)return openLogin();try{await request("/api/logout",{});selectAccount(null);render();}catch(e){toast(e.message);}};
-  $("sync").onclick=preview?null:()=>sync();$("menu").onclick=()=>{if(matchMedia("(max-width:680px)").matches){const open=$("sidebar").classList.toggle("open");$("shade").hidden=!open;$("menu").setAttribute("aria-expanded",String(open));}else{preferences.collapsed=!preferences.collapsed;applyPreferences();}}; $("shade").onclick=()=>{$("sidebar").classList.remove("open");$("shade").hidden=true;};
+  $("account").onclick=preview?()=>toast("访客模式：练习记录仅保存在本机"):async()=>{if(!account)return openLogin();try{await request("/api/logout",{});selectAccount(null);render();}catch(e){toast(e.message);}};
+  $("sync").onclick=preview?()=>goto("profile"):()=>{if(account)sync();else goto("profile");};$("menu").onclick=()=>{if(matchMedia("(max-width:680px)").matches){const open=$("sidebar").classList.toggle("open");$("shade").hidden=!open;$("menu").setAttribute("aria-expanded",String(open));}else{preferences.collapsed=!preferences.collapsed;applyPreferences();}}; $("shade").onclick=()=>{$("sidebar").classList.remove("open");$("shade").hidden=true;};
   catalog.courses.forEach(c=>{
     const option=el("option","",c.title);option.value=c.id;$("course").append(option);
     const item=button("",()=>{active=c.id;$("course").value=active;save();updateCourseUI();closeCourses();goto("learn");},"course-choice");
