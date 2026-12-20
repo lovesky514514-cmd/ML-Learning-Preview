@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双端布局验收</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px; background: #e9ebef; font: 14px system-ui, sans-serif; color: #233342; }
+main { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+section { min-width: 0; max-width: 100%; }
+h2 { font-size: 14px; margin: 0 0 6px; }
+iframe { display: block; border: 1px solid #aeb6bf; background: white; max-width: 100%; }
+</style>
+<main>
+<section><h2>360 × 640</h2><iframe title="360 像素手机实验" width="360" height="640" src="wrongbook-qa.html#lab"></iframe></section>
+<section><h2>390 × 844</h2><iframe title="390 像素手机实验" width="390" height="844" src="wrongbook-qa.html#lab"></iframe></section>
+<section><h2>390 × 844 答题</h2><iframe title="390 像素手机答题" width="390" height="844" src="wrongbook-qa.html#learn"></iframe></section>
+</main>
+</html>

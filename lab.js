@@ -190,7 +190,7 @@
         row = el("div", "assignment"),
         a = el("a", "secondary", preview?"下载模拟 CSV": "下载实验包"),
         actual = preview?(name ==="材料方向"?"material-demo.csv": "electronics-demo.csv"): file;
-      a.href = "downloads/"+actual;
+      a.href = (document.documentElement.dataset.scope ==="qa"?"../":"")+"downloads/"+actual;
       a.download = actual;
       row.append(el("strong", "", name), a);
       foot.append(row);
