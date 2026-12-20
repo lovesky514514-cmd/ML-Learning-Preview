@@ -3760,9 +3760,9 @@ dialog input,textarea {
 .quiz-body .plot { max-width: 100%; height: auto; }
 .quiz-body .pill { background: #f3e7c9; color: #805c1f; }
 .quiz-interaction .option { box-shadow: 0 3px 0 #e3dfd1; border-color: #e0dfd4; border-radius: 12px; min-height: 64px; }
-.quiz-interaction .option.selected { background: #e6eef9; border-color: #668dc3; color: #234d84; box-shadow: 0 3px 0 #c2d0e7; }
-.quiz-interaction .correct-option { background: #e9f8eb; border-color: #72bc85; color: #21673c; }
-.quiz-interaction .wrong-option { background: #fff0ef; border-color: #e18985; color: #a32d35; }
+.quiz-interaction .option.selected:not(:disabled) { background: #e6eef9; border-color: #668dc3; color: #234d84; box-shadow: 0 3px 0 #c2d0e7; }
+.quiz-interaction .option.correct-option,.quiz-interaction .pair-row.correct-option,.quiz-interaction .input-answer.correct-option { background: #e9f8eb; border-color: #72bc85; color: #21673c; }
+.quiz-interaction .option.wrong-option,.quiz-interaction .pair-row.wrong-option,.quiz-interaction .input-answer.wrong-option { background: #fff0ef; border-color: #e18985; color: #a32d35; }
 .quiz-interaction .reference-option { background: #e9eff9; border: 2px solid #92add1; color: #2c537f; border-radius: 12px; padding: 12px; }
 .quiz-feedback.reference { background: #e9eff9; border-color: #b3c6e2; color: #284e7c; }
 .question-number.seen { background: #e9eff9; color: #365c90; border-color: #b3c6e2; }
@@ -3783,6 +3783,9 @@ dialog input,textarea {
 .understanding-good { color: #216e4f; }
 .understanding-wrong { color: #a33b39; }
 .lab-grid>.card { box-shadow: none; border-radius: 12px; }
+@media(min-width:1001px) {
+  .lab-workspace .lab-view,.lab-workspace .lab-view.three-view { height: clamp(255px,43dvh,520px); }
+}
 .lab-view { background: #fbfcf9; border-color: #e2e5dc; border-radius: 6px; }
 .lab-stats { gap: 0; border-top: 1px solid #e1e4dc; padding-top: 8px; }
 .lab-stats .stat { background: transparent; border-radius: 0; box-shadow: none; border-right: 1px solid #e1e4dc; padding: 6px 10px; }
@@ -3798,7 +3801,8 @@ dialog input,textarea {
 .lab-side .param-warning strong { color: #a63e48; }
 @media(min-width: 900px) {
   .quiz-shell { min-height: 100dvh; }
-  .quiz-body { flex: 1; }
+  .quiz-body { flex: 0; margin-block: auto 0; padding-block: 20px; }
+  .quiz-footer { position: relative; margin-top: 12px; margin-bottom: auto; min-height: 72px; }
   .quiz-question-area .quiz-book-actions { margin-left: 0; }
 }
 @media(max-width: 899px) {
@@ -3809,7 +3813,11 @@ dialog input,textarea {
   .quiz-interaction { padding-top: 0; }
   .quiz-footer { padding-inline: 0; }
   .lesson-intro { grid-template-columns: minmax(0,1fr); gap: 20px; align-content: start; padding: 24px 20px; }
-  .lesson-example { padding: 20px; }
+  .lesson-main { display: contents; }
+  .lesson-main .lesson-kicker { margin: 0; }
+  .lesson-main h1,.lesson-main .lesson-concept { margin: 0; }
+  .lesson-example { padding: 20px; grid-row: 5; }
+  .lesson-start { margin: 0; max-width: none; }
 }
 @media(max-width: 1000px) {
   /* 移动端参数进入文档流，图表吸顶，拖动时仍能直接观察。 */

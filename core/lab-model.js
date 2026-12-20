@@ -25,7 +25,7 @@
       if(!Number.isFinite(next) || next>j+Math.max(1e-8, j*1e-7))return {kind: "bad", keys: ["rate"], text: "学习率过大 · 下一步代价将上升"};
       if(m.rate ===0)return {kind: "warn", keys: [], text: "学习率为 0 · 参数不会更新"};
     }
-    if(view ==="fit" && m.points.some(([x]) => m.w*x+m.b<0 || m.w*x+m.b>12))return {kind: "bad", keys: [], text: "预测值超出原观测范围，模型仍可计算"};
+    if(view ==="fit" && m.points.some(([x]) => m.w*x+m.b<0 || m.w*x+m.b>12))return {kind: "warn", keys: [], text: "预测值超出原观测范围，模型仍可计算"};
     if(["surface", "plane", "lift"].includes(view) && elevation !==null && !(view ==="lift" && m.t ===0)) {
       if(Math.abs(elevation)<8)return {kind: "bad", keys: [], text: "观察角度过低 · 高度变化不易辨认"};
       if(Math.abs(elevation)>82)return {kind: "warn", keys: [], text: "接近俯视 · 可切换至立体视角"};

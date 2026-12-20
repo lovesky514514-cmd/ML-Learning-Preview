@@ -387,20 +387,26 @@
     const layout = el("article", "lesson-intro"), main = el("div", "lesson-main"), visual = el("aside", "lesson-example");
     const back = button("← 学习地图", () => goto("learn"), "quiet");
     main.append(back, el("span", "lesson-kicker", "第 "+Number(unit.questions[0].chapter)+" 章 · "+unit.topic), el("h1", "", unit.title), el("p", "lesson-concept", unit.lesson));
-    visual.append(el("h2", "", "动手想一想"), el("p", "", Curriculum.example(unit)));
+    visual.append(el("h2", "", "例子"), el("p", "", Curriculum.example(unit)));
     const core = Curriculum.core(unit), extra = Curriculum.extra(unit);
+    const begin = button((state.drafts?.[unit.id]?"继续练习":"开始练习")+" · "+core.length+" 题", () => start(unit), "primary lesson-start");
     if(unit.id ==="ml-01-07") {
       const output = el("pre", "notebook-output", "尚未执行");
-      let x;
-      const run = () => output.textContent = x ===undefined?"NameError: x 未定义":"输出 "+(2*x+1);
+      let x, restarted = false;
+      begin.disabled = !completion(unit) && !state.drafts?.[unit.id];
+      const run = () => {
+        output.textContent = x ===undefined?"NameError: x 未定义":"输出 "+(2*x+1);
+        if(restarted && x !== undefined) { begin.disabled = false; output.textContent += " · 复现成功"; }
+      };
+      visual.append(el("p", "small", "重启模拟内核，再依次运行两个单元得到输出。"));
       visual.append(el("code", "", "In [1]: x = 4"), button("运行单元 1", () => { x = 4; output.textContent = "变量 x = 4"; }, "secondary"),
         el("code", "", "In [2]: print(2*x+1)"), button("运行单元 2", run, "secondary"),
-        button("重启模拟内核", () => { x = undefined; output.textContent = "内核已重启"; }, "quiet"), output,
+        button("重启模拟内核", () => { x = undefined; restarted = true; output.textContent = "内核已重启"; }, "quiet"), output,
         el("p", "small", "此处演示变量依赖与执行顺序。"));
     }
     const labs = {"ml-02-01":"fit","ml-02-02":"fit","ml-02-03":"surface","ml-02-04":"train","ml-02-05":"train","ml-02-06":"plane","ml-01-06":"projection","ml-02-07":"projection"};
     if(labs[unit.id])visual.append(button("打开关联实验 ↗", () => { sessionStorage.setItem("ml-lab-open", labs[unit.id]); goto("lab"); }, "secondary"));
-    main.append(button((state.drafts?.[unit.id]?"继续练习":"开始练习")+" · "+core.length+" 题", () => start(unit), "primary lesson-start"),
+    main.append(begin,
       button("拓展练习 · "+extra.length+" 题", () => start(unit, extra), "secondary lesson-extra"));
     layout.append(main, visual);
     screen.append(layout);

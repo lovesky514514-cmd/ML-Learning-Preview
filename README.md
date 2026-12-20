@@ -2,7 +2,7 @@
 
 <h1 align="center">机器学习｜互动教学平台</h1>
 
-<p align="center">V3.2.0 Beta · 中文机器学习课程与可视化实验</p>
+<p align="center">V3.2.1 Beta · 中文机器学习课程与可视化实验</p>
 
 <p align="center">
   <a href="https://lovesky514514-cmd.github.io/ML-Learning-Preview/">在线体验</a> ·

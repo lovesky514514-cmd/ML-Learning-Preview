@@ -305,7 +305,7 @@
       refreshPanel();
       if(narrow.matches && side.contains(target)) {
         const a = target.getBoundingClientRect();
-        if(a.top<host.getBoundingClientRect().bottom || a.bottom>innerHeight-12)target.scrollIntoView({block: "end", behavior: "instant"});
+        if(a.top<grid.getBoundingClientRect().bottom || a.bottom>innerHeight-12)target.scrollIntoView({block: "end", behavior: "instant"});
       }
       spotlight.show(target, step, stepIndex, scripts().length, exitMode, side.contains(target)?host:null);
     }
@@ -334,7 +334,10 @@
         understood = i ===correct;
         result.textContent = understood?"✓ 理解正确，可以继续自由探索。":"再观察图表，想想刚才改变的量。";
         result.className = understood?"understanding-good":"understanding-wrong";
-        if(understood)modeText.textContent = "理解检查通过 · 自由探索";
+        if(understood) {
+          if(mode ==="demo") { mode = "free"; modeUI(); }
+          else modeText.textContent = "理解检查通过 · 自由探索";
+        }
       }, "secondary"));
       section.append(result);
       modeBar.append(section);
@@ -470,6 +473,7 @@
       finished = i ===scripts().length-1;
       playing = false;
       modeUI();
+      if(finished)showUnderstanding();
     }
     // 输入时即时重绘，确认发生有效变化后才推进引导。
     function slider(key, label, min, max, step, initial, callback) {
@@ -901,7 +905,7 @@
         }, "", cameraTools);
         host.append(el("p", "lab-notice", "正在准备三维视图…"));
         const current = token;
-        import("./core/scene3d.js?v=3.2.0").then(mod => {
+        import("./core/scene3d.js?v=3.2.1").then(mod => {
           if(disposed || current !==token)return;
           host.replaceChildren();
           try {

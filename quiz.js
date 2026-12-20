@@ -204,7 +204,7 @@
         // 排序反馈按学生作答顺序呈现；未提交时允许重排。
         function refresh() {
           list.replaceChildren();
-          const order = q.type ==="o" && checked && !last.revealed?[...item.value, ...q.options.map((_, i) => i).filter(i => !item.value.includes(i))]: q.options.map((_, i) => i);
+          const order = q.type ==="o" && checked && last.revealed?q.answer:q.type ==="o" && checked?[...item.value, ...q.options.map((_, i) => i).filter(i => !item.value.includes(i))]: q.options.map((_, i) => i);
           order.forEach(i => {
             const hit = q.type ==="s"?item.value ===i: item.value.includes(i), pos = q.type ==="o"?item.value.indexOf(i): -1;
             const node = button("", () => {

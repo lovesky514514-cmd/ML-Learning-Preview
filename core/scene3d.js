@@ -27,10 +27,12 @@ export function createScene(host) {
     const used = [], w = host.clientWidth, h = host.clientHeight;
     for(const label of [...labels].sort((a, b) => b.priority-a.priority)) {
       const p = label.position.clone().project(camera),
-        x = (p.x+1)*w/2,
-        y = (1-p.y)*h/2,
+        rawX = (p.x+1)*w/2,
+        rawY = (1-p.y)*h/2,
         ww = label.el.offsetWidth || label.text.length*12+8,
-        hh = label.el.offsetHeight || 18;
+        hh = label.el.offsetHeight || 18,
+        x = label.priority>1 ? Math.max(ww/2+4, Math.min(w-ww/2-4, rawX)) : rawX,
+        y = label.priority>1 ? Math.max(hh/2+4, Math.min(h-hh/2-4, rawY)) : rawY;
       const off = p.z>1 || p.z< -1 || x<ww/2+2 || x>w-ww/2-2 || y<hh/2+2 || y>h-hh/2-2;
       const conflict = used.some(a => Math.abs(a.x-x)<(a.w+ww)/2+4 && Math.abs(a.y-y)<(a.h+hh)/2+3);
       label.el.style.visibility = off || conflict?"hidden": "visible";
@@ -52,7 +54,7 @@ export function createScene(host) {
     }
     else camera.position.set(7.2, 11.5, 10.5);
     const aspect = Math.max(.5, host.clientWidth/Math.max(1, host.clientHeight));
-    camera.zoom = aspect<.9?.9: 1.2;
+    camera.zoom = aspect<.9?.82: 1.07;
     camera.updateProjectionMatrix();
     controls.update();
     draw();
@@ -70,7 +72,7 @@ export function createScene(host) {
     if(!w || !h)return;
     renderer.setSize(w, h, false);
     camera.aspect = w/h;
-    camera.zoom = camera.aspect<.9?.9: 1.2;
+    camera.zoom = camera.aspect<.9?.82: 1.07;
     camera.updateProjectionMatrix();
     draw();
   };
