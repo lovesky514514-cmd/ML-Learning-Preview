@@ -50,9 +50,9 @@ export function createScene(host) {
     else if(kind ==="front") {
       camera.position.set(0, 3.0, 13.5);
     }
-    else camera.position.set(8.6, 8.8, 10.8);
+    else camera.position.set(7.2, 11.5, 10.5);
     const aspect = Math.max(.5, host.clientWidth/Math.max(1, host.clientHeight));
-    camera.zoom = aspect<.9?.82: 1.12;
+    camera.zoom = aspect<.9?.9: 1.2;
     camera.updateProjectionMatrix();
     controls.update();
     draw();
@@ -70,7 +70,7 @@ export function createScene(host) {
     if(!w || !h)return;
     renderer.setSize(w, h, false);
     camera.aspect = w/h;
-    camera.zoom = camera.aspect<.9?.82: 1.12;
+    camera.zoom = camera.aspect<.9?.9: 1.2;
     camera.updateProjectionMatrix();
     draw();
   };
@@ -201,7 +201,7 @@ export function createScene(host) {
       sy = y => map(y, lo, hi, 0, 4.4);
     grid(["特征 x₁", "目标 y", "特征 x₂"], [[-3, 3], [lo, hi], [-3, 3]]);
     const f = (x, z) => sy(w1*x+w2*z+b);
-    plane(f, colors.teal, .24);
+    plane(f, colors.teal, .38);
     points.forEach(([x, z, y], i) => {
       const obs = sy(y), prediction = f(x, z);
       dot([x, obs, z], i ===selected?colors.orange: colors.blue, i ===selected?.17: .115);

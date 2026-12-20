@@ -9,6 +9,7 @@
   function mount(container, {el, button, card, panelPreference = () => false, savePanelPreference = () => {}}) {
     let view = "fit",
       mode = "free",
+      understood = false,
       stepIndex = 0,
       playing = false,
       finished = false,
@@ -56,7 +57,7 @@
     const narrow = matchMedia("(max-width:1000px)");
     let panelCollapsed = panelPreference(), drawerOpen = false;
     container.classList.add("lab-workspace");
-    const title = el("div", "lab-head"), mobileToggle = button("操作参数", togglePanel, "secondary lab-mobile-toggle");
+    const title = el("div", "lab-head"), mobileToggle = button("跳至参数", togglePanel, "secondary lab-mobile-toggle");
     title.append(el("h1", "", "算法实验室"), mobileToggle);
     container.append(title);
     const tabs = el("div", "lab-tabs"),
@@ -138,10 +139,10 @@
     }
     // 引导期间自动显示目标参数，结束后恢复用户原有偏好。
     function refreshPanel() {
-      const required = guideNeedsPanel(), expanded = narrow.matches?(mode ==="guide"?required: drawerOpen): (!panelCollapsed || required);
+      const required = guideNeedsPanel(), expanded = narrow.matches ? true : (!panelCollapsed || required);
       container.classList.toggle("lab-panel-collapsed", !narrow.matches && !expanded);
       container.classList.toggle("lab-panel-open", narrow.matches && expanded);
-      side.hidden = narrow.matches && !expanded;
+      side.hidden = false;
       panelBody.hidden = !expanded;
       panelTitle.hidden = !expanded;
       mini.hidden = expanded || narrow.matches;
@@ -149,15 +150,13 @@
       panelToggle.setAttribute("aria-label", expanded?"收起实验参数侧栏": "展开实验参数侧栏");
       panelToggle.title = expanded?"收起参数": "展开参数";
       mobileToggle.setAttribute("aria-expanded", String(expanded));
-      shade.hidden = !(narrow.matches && expanded && mode !=="guide");
+      shade.hidden = true;
       refreshPanelLayout();
     }
     // 区分移动端抽屉与桌面独立折叠状态。
     function togglePanel() {
       if(narrow.matches) {
-        drawerOpen = !drawerOpen;
-        refreshPanel();
-        (drawerOpen?panelToggle: mobileToggle).focus();
+        side.scrollIntoView({block:"center", behavior:"smooth"});
       }
       else {
         panelCollapsed = !panelCollapsed;
@@ -254,7 +253,7 @@
       modeText = el("strong", "", "");
       modeActions = el("div", "lab-mode-actions");
       if(mode ==="free") {
-        modeText.textContent = finished?"引导已完成 · 自由探索": "自由探索";
+        modeText.textContent = finished ? (understood?"理解检查通过 · 自由探索":"操作完成 · 试试理解检查") : "自由探索";
         modeActions.append(button("跟我做", () => startMode("guide"), "primary"), button("自动演示", () => startMode("demo"), "secondary"));
       }
       else if(mode ==="guide") {
@@ -280,6 +279,7 @@
         modeActions.children[2].disabled = stepIndex ===scripts().length-1;
       }
       modeBar.append(modeText, modeActions);
+      if(mode ==="demo")modeBar.append(el("p", "demo-caption", scripts()[stepIndex].text));
       if(mode ==="free" && three(view) && !scene)modeActions.querySelectorAll("button").forEach(b => b.disabled = true);
       refreshPanel();
       controlCard.querySelectorAll("input,select,button").forEach(node => {
@@ -304,10 +304,10 @@
       }
       refreshPanel();
       if(narrow.matches && side.contains(target)) {
-        const a = target.getBoundingClientRect(), b = panelBody.getBoundingClientRect();
-        if(a.top<b.top+6 || a.bottom>b.bottom-6)target.scrollIntoView({block: "nearest", behavior: "instant"});
+        const a = target.getBoundingClientRect();
+        if(a.top<host.getBoundingClientRect().bottom || a.bottom>innerHeight-12)target.scrollIntoView({block: "end", behavior: "instant"});
       }
-      spotlight.show(target, step, stepIndex, scripts().length, exitMode);
+      spotlight.show(target, step, stepIndex, scripts().length, exitMode, side.contains(target)?host:null);
     }
     // 只有完成步骤要求的真实操作才推进引导。
     function advance(target) {
@@ -317,11 +317,28 @@
         mode = "free";
         finished = true;
         modeUI();
+        showUnderstanding();
         return;
       }
       stepIndex++;
       modeUI();
       requestAnimationFrame(showGuide);
+    }
+    // 实际操作与概念理解单独核验，答错时留在同一问题。
+    function showUnderstanding() {
+      modeBar.querySelector(".lab-understanding")?.remove();
+      const [prompt, answers, correct] = LabModel.checks[view];
+      const section = el("section", "lab-understanding"), result = el("p", "small");
+      section.append(el("strong", "", prompt));
+      for(const [i, answer] of answers.entries())section.append(button(answer, () => {
+        understood = i ===correct;
+        result.textContent = understood?"✓ 理解正确，可以继续自由探索。":"再观察图表，想想刚才改变的量。";
+        result.className = understood?"understanding-good":"understanding-wrong";
+        if(understood)modeText.textContent = "理解检查通过 · 自由探索";
+      }, "secondary"));
+      section.append(result);
+      modeBar.append(section);
+      section.scrollIntoView({block:"nearest"});
     }
     // 每次开始演示或引导均使用相同初始模型。
     function startMode(next) {
@@ -332,6 +349,7 @@
       axisError = "";
       mode = next;
       finished = false;
+      understood = false;
       stepIndex = 0;
       frame = 0;
       syncControls();
@@ -411,6 +429,7 @@
           playing = false;
           finished = true;
           modeUI();
+          showUnderstanding();
           return;
         }
         stepIndex++;
@@ -422,13 +441,14 @@
         frame = Math.min(1, frame+.2);
         demoAction(stepIndex, frame);
         if(frame<1) {
-          schedule(140);
+          schedule(240);
           return;
         }
         if(stepIndex ===scripts().length-1) {
           playing = false;
           finished = true;
           modeUI();
+          showUnderstanding();
           return;
         }
         timer = setTimeout(() => {
@@ -437,7 +457,7 @@
           frame = 0;
           modeUI();
           schedule(450);
-        }, 650);
+        }, 1500);
       }, ms);
     }
     function demoJump(i) {
@@ -582,7 +602,8 @@
     }
     // 通过数据坐标绘制回归线、样本与残差。
     function fitDraw() {
-      const {x, y} = plotAxes(ticks(0, 6, 6), ticks(0, 12, 6), "输入 x", "目标 y");
+      const [lo, hi] = [Math.min(0, model.b, 6*model.w+model.b), Math.max(12, model.b, 6*model.w+model.b)];
+      const {x, y} = plotAxes(ticks(0, 6, 6), ticks(Math.floor(lo/2)*2, Math.ceil(hi/2)*2, 6), "输入 x", "目标 y");
       clipPlot(() => {
         line(x(0), y(model.b), x(6), y(6*model.w+model.b), palette.orange, 3);
         model.points.forEach(([a, b], i) => {
@@ -632,7 +653,7 @@
         pred = model.w*x+model.b;
       barArea.replaceChildren();
       const row = el("div", "residual-head");
-      row.append(el("strong", "", "残差平方 e²"), el("span", "small muted", "点 "+(sel+1)+"：实测 "+fmt(y)+" · 预测 "+fmt(pred)+" · e² "+fmt(values[sel])));
+      row.append(el("strong", "", "残差平方 e²"), el("span", "small muted", "点 "+(sel+1)+"：实测 "+fmt(y)+" · 预测 "+fmt(pred)+" · e = "+fmt(pred-y)+" · e² = "+fmt(values[sel])));
       barArea.append(row);
       const bars = el("div", "residual-bars");
       values.forEach((v, i) => {
@@ -701,13 +722,13 @@
           g = Science.gradient(m.points, m.w, m.b),
           best = LabModel.leastSquares(m.points),
           next = Science.step(m.points, m.w, m.b, m.rate);
-        if(view ==="fit")values = ["点 "+(m.selected2+1)+"：e = "+f(y-pred), "J = "+f(j), "ŷ = "+f(pred)+"（x = "+f(x)+"）"];
+        if(view ==="fit")values = ["点 "+(m.selected2+1)+"：e = "+f(pred-y), "J = "+f(j), "ŷ = "+f(pred)+"（x = "+f(x)+"）"];
         if(view ==="surface")values = ["J = "+f(j), "w = "+f(m.w)+" · b = "+f(m.b), best?"最小 J = "+f(Science.cost(m.points, best.w, best.b)): "斜率不唯一"];
         if(view ==="train")values = ["下一步 J = "+f(next.cost), "∂J/∂w = "+f(g[0])+" · ∂J/∂b = "+f(g[1]), "迭代 "+(m.history.length-1)+" 次 · J = "+f(j)];
       }
       if(view ==="plane") {
         const [x, z, y] = m.points3[m.selected], pred = m.w1*x+m.w2*z+m.b3;
-        values = ["点 "+(m.selected+1)+"：ŷ = "+f(pred), "e = "+f(y-pred), "w₁ = "+f(m.w1)+" · w₂ = "+f(m.w2)];
+        values = ["点 "+(m.selected+1)+"：ŷ = "+f(pred), "e = "+f(pred-y), "w₁ = "+f(m.w1)+" · w₂ = "+f(m.w2)];
       }
       if(view ==="lift") {
         const hit = rings.filter(([x, z, c]) => Number(x*x+z*z>m.threshold) ===c).length;
@@ -731,7 +752,8 @@
       }
       if(["fit", "surface", "train"].includes(view)) {
         const g = Science.gradient(model.points, model.w, model.b);
-        metrics([["半均方代价 J", Science.cost(model.points, model.w, model.b)], ["斜率梯度", g[0]], ["截距梯度", g[1]]]);
+        if(view ==="fit") { const [x,y] = model.points[model.selected2]; const e = model.w*x+model.b-y; metrics([["半均方代价 J", Science.cost(model.points, model.w, model.b)], ["所选点残差 e", e], ["所选点 e²", e*e]]); }
+        else metrics([["半均方代价 J", Science.cost(model.points, model.w, model.b)], ["斜率梯度", g[0]], ["截距梯度", g[1]]]);
       }
       if(view ==="fit")residuals();
       if(view ==="plane") {
@@ -824,6 +846,7 @@
       scene = null;
       ctx = null;
       drag = null;
+      barArea?.remove();
       barArea = null;
       view = id;
       token++;
@@ -878,7 +901,7 @@
         }, "", cameraTools);
         host.append(el("p", "lab-notice", "正在准备三维视图…"));
         const current = token;
-        import("./core/scene3d.js?v=3.1.4").then(mod => {
+        import("./core/scene3d.js?v=3.2.0").then(mod => {
           if(disposed || current !==token)return;
           host.replaceChildren();
           try {
@@ -936,7 +959,7 @@
           plot.onpointermove = e => {
             if(!drag)return;
             const [x, y] = pos(e), a = axes;
-            model.points[drag.i] = [clamp((x-a.L)/(W-a.L-a.R)*6, 0, 6), clamp((H-a.B-y)/(H-a.T-a.B)*12, 0, 12)];
+            model.points[drag.i] = [clamp((x-a.L)/(W-a.L-a.R)*6, 0, 6), clamp(a.ymin+(H-a.B-y)/(H-a.T-a.B)*(a.ymax-a.ymin), 0, 12)];
             resetHistory();
             render();
           };
@@ -987,7 +1010,7 @@
         if(id ==="fit") {
           tags([["观测点", palette.blue], ["预测线", palette.orange], ["残差", palette.red]]);
           barArea = el("div", "residuals");
-          chartCard.append(barArea);
+          container.insertBefore(barArea, foot);
         } else if(id ==="train")tags([["训练代价", palette.teal], ["当前迭代", palette.orange]]); else tags([["代价曲面", palette.teal], ["当前参数", palette.orange]]);
       } else if(id ==="plane") {
         slider("w1", "权重 w₁", -1, 2.5, .01, model.w1, v => model.w1 = v);
@@ -1068,7 +1091,9 @@
       b.dataset.lab = id;
       tabs.append(b);
     }
-    switchView("fit");
+    const requested = sessionStorage.getItem("ml-lab-open");
+    sessionStorage.removeItem("ml-lab-open");
+    switchView(names[requested]?requested:"fit");
     return () => {
       disposed = true;
       token++;

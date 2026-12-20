@@ -20,11 +20,12 @@
     if(item.checked)return null;
     const attempt = {
       value: clone(revealed?null: item.value),
-      correct: !!correct,
-      assistance: revealed?4: item.help,
+      correct: revealed ? false : !!correct,
+      assistance: revealed ? 4 : Math.max(item.help, item.exposed || item.first?.revealed ? 3 : 0),
       revealed,
       retry: item.attempts>0
     };
+    if(revealed)item.exposed = true;
     item.attempts++;
     item.checked = true;
     item.last = attempt;
@@ -53,9 +54,9 @@
   function result(session) {
     const items = session.items;
     return {
-      complete: items.every(x => x.first),
+      complete: items.every(x => x.checked && x.last),
       first: items.filter(x => x.first?.correct && x.first.assistance ===0).length,
-      correct: items.filter(x => x.last?.correct).length,
+      correct: items.filter(x => x.checked && x.last?.correct && !x.last.revealed).length,
       assisted: items.filter(x => x.first?.assistance>0).length,
       total: items.length
     };

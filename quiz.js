@@ -123,7 +123,7 @@
       }, "quiz-exit");
       exit.setAttribute("aria-label", "保存并退出");
       top.append(exit);
-      const completed = session.items.filter(x => x.first).length, progress = el("div", "progress-bar"), fill = el("span");
+      const completed = session.items.filter(x => x.checked).length, progress = el("div", "progress-bar"), fill = el("span");
       fill.style.width = completed/questions.length*100+"%";
       progress.append(fill);
       progress.setAttribute("role", "progressbar");
@@ -135,8 +135,8 @@
       const jump = el("nav", "question-jump");
       jump.setAttribute("aria-label", "题号导航");
       session.items.forEach((a, i) => {
-        const b = button(String(i+1), () => navigate(i), "question-number"+(i ===index?" current": "")+(a.first?(a.last?.correct?" good": " bad"): ""));
-        b.setAttribute("aria-label", "第 "+(i+1)+" 题"+(a.first?(a.last?.correct?"，已答对": "，待改正"): "，待提交"));
+        const b = button(String(i+1), () => navigate(i), "question-number"+(i ===index?" current": "")+(a.checked?(a.last?.revealed?" seen": a.last?.correct?" good": " bad"): ""));
+        b.setAttribute("aria-label", "第 "+(i+1)+" 题"+(a.checked?(a.last?.revealed?"，已查看答案": a.last?.correct?"，已答对": "，待改正"): "，待提交"));
         if(i ===index)b.setAttribute("aria-current", "step");
         jump.append(b);
       });
@@ -178,6 +178,10 @@
       }
       card.append(meta, el("h2", "question", q.prompt));
       if(q.figure)card.append(figure(q.figure));
+      const questionArea = el("div", "quiz-question-area");
+      while(card.firstChild)questionArea.append(card.firstChild);
+      const interaction = el("div", "quiz-interaction");
+      card.append(questionArea, interaction);
       const options = el("div", "option-grid");
       let check;
       // 只有完整有效的作答才允许检查，并立即保存草稿。
@@ -187,6 +191,10 @@
       }
       function tag(node, good, label) {
         node.classList.add(good?"correct-option": "wrong-option");
+        node.append(el("span", "answer-indicator", label));
+      }
+      function reference(node, label) {
+        node.classList.add("reference-option");
         node.append(el("span", "answer-indicator", label));
       }
       if(["s", "m", "o"].includes(q.type)) {
@@ -210,11 +218,12 @@
             node.append(el("span", "option-k", q.type ==="o" && hit?String(pos+1): String.fromCharCode(65+i)), el("span", "option-text", q.options[i]));
             if(checked) {
               if(q.type ==="o") {
-                if(last.revealed)tag(node, true, "第 "+(q.answer.indexOf(i)+1)+" 步"); else if(hit)tag(node, q.answer[pos] ===i, q.answer[pos] ===i?"✓ 顺序正确": "✗ 应为第 "+(q.answer.indexOf(i)+1)+" 步");
+                if(last.revealed)reference(node, "第 "+(q.answer.indexOf(i)+1)+" 步"); else if(hit)tag(node, q.answer[pos] ===i, q.answer[pos] ===i?"✓ 顺序正确": "✗ 应为第 "+(q.answer.indexOf(i)+1)+" 步");
               }
               else {
                 const correct = q.type ==="s"?q.answer ===i: q.answer.includes(i);
-                if(correct)tag(node, true, hit?"✓ 正确": last.revealed?"✓ 参考答案": "✓ 正确选项"); else if(hit)tag(node, false, "✗ 选错");
+                if(last.revealed) { if(correct)reference(node, "参考答案"); }
+                else if(correct)tag(node, true, hit?"✓ 正确": "正确选项"); else if(hit)tag(node, false, "✗ 选错");
               }
             }
             list.append(node);
@@ -245,8 +254,8 @@
           };
           row.append(el("span", "", label), select);
           if(checked) {
-            const good = last.revealed || item.value[i] ===q.answer[i];
-            tag(row, good, (good?"✓ ": "✗ 正确：")+q.answer[i]);
+            if(last.revealed)reference(row, "参考："+q.answer[i]);
+            else { const good = item.value[i] ===q.answer[i]; tag(row, good, (good?"✓ ": "✗ 正确：")+q.answer[i]); }
           }
           options.append(row);
         });
@@ -266,16 +275,18 @@
           if(e.key ==="Enter" && valid() && !checked)check.click();
         });
         field.append(input);
-        if(checked)tag(field, last.correct || last.revealed, (last.correct?"✓ 正确": last.revealed?"✓ ": "✗ 正确答案：")+(last.correct?"": answerText(q)));
+        if(checked && last.revealed)reference(field, "参考："+answerText(q));
+        else if(checked)tag(field, last.correct, last.correct?"✓ 正确":"✗ 正确答案："+answerText(q));
         options.append(field);
       }
-      card.append(options);
+      interaction.append(options);
       // 提交只记录一次；查看答案不能计为独立正确。
       function submit(revealed = false) {
         if(checked || (!revealed && !valid()))return;
+        if(api.wasExposed?.(q))item.exposed = true;
         const a = QuizState.submit(item, !revealed && Science.mark(q, item.value), revealed);
         if(!a)return;
-        api.record(q, a.value, a.correct, a.assistance, a.retry);
+        api.record(q, a.value, a.correct, a.assistance, a.retry, a.revealed);
         persist();
         render();
       }
@@ -288,7 +299,7 @@
           refreshHints();
         }, "secondary hint-button");
         const reveal = button("查看答案", () => {
-          if(confirm("查看答案将记为未独立答对，之后可重新练习。"))submit(true);
+          if(confirm("查看答案不计作答成绩。之后可以重新练习。"))submit(true);
         }, "secondary hint-button");
         // 三段提示逐级展开，答案查看与正式练习成绩分离。
         function refreshHints() {
@@ -305,12 +316,14 @@
         }
         hints.append(head, list, next, reveal);
         refreshHints();
-        card.append(hints);
+        interaction.append(hints);
       } else {
-        const feedback = el("div", "quiz-feedback "+(last.correct?"success": "wrong"));
+        const feedback = el("div", "quiz-feedback "+(last.revealed?"reference":last.correct?"success": "wrong"));
         feedback.setAttribute("role", "status");
-        feedback.append(el("strong", "", last.revealed?"参考答案："+answerText(q): last.correct?"✓ 回答正确！": "✗ 回答错误 · 正确答案："+answerText(q)), el("p", "", q.explanation));
-        card.append(feedback);
+        feedback.append(el("strong", "", last.revealed?"已查看参考答案 · 本次未作答："+answerText(q): last.correct?"✓ 回答正确！": "✗ 回答错误 · 正确答案："+answerText(q)), el("p", "", q.explanation));
+        interaction.append(feedback);
+        const first = item.first;
+        interaction.append(el("p", "attempt-note", first.revealed?"首次查看了答案 · 重答属于订正": "首次作答："+(first.correct?"正确":"错误")+(first.assistance?"（使用提示）":"（独立）")));
         // 按需加载班级统计；访客只显示未连接状态。
         const stats = el("details", "class-stats");
         stats.append(el("summary", "", "查看同学作答统计"));
@@ -336,7 +349,7 @@
             stats.append(el("p", "small muted", "班级数据暂不可用"));
           }
         });
-        card.append(stats);
+        if(api.classStats)interaction.append(stats);
       }
       const footer = el("div", "quiz-footer"), prev = button("← 上一题", () => navigate(index-1), "secondary");
       prev.disabled = index ===0;
@@ -352,14 +365,13 @@
         actions.append(check);
         update();
       }
-      const next = button(index ===questions.length-1?"完成关卡": "下一题 →", () => {
+      const next = button(index ===questions.length-1?"查看本轮结果": "下一题 →", () => {
         if(index<questions.length-1)return navigate(index+1);
         const result = QuizState.result(session);
-        if(!result.complete)return navigate(session.items.findIndex(x => !x.first));
-        api.clearDraft?.();
+        if(!result.complete)return navigate(session.items.findIndex(x => !x.checked));
         api.finish(true, result.correct, result.total, result.assisted, result.first);
       }, checked?"primary": "secondary");
-      next.disabled = index ===questions.length-1 && !checked && !item.first;
+      next.disabled = index ===questions.length-1 && !checked;
       actions.append(next);
       footer.append(actions);
       wrap.append(card, footer);

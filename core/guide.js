@@ -18,12 +18,14 @@
     tip.setAttribute("aria-label", "当前操作引导");
     overlay.append(ring, tip);
     document.body.append(overlay);
-    let target = null, exit = null, oldFocus = null, active = false;
+    let target = null, exit = null, oldFocus = null, active = false, observation = null;
     const rect = (node, x, y, w, h) => Object.assign(node.style, {left: x+"px", top: y+"px", width: Math.max(0, w)+"px", height: Math.max(0, h)+"px"});
     // 计算目标矩形及提示位置，适应滚动与尺寸变化。
     function position() {
       if(!active || !target?.isConnected)return;
-      const r = target.getBoundingClientRect(),
+      const actual = target.getBoundingClientRect(),
+        other = observation?.getBoundingClientRect(),
+        r = other ? {left: Math.min(actual.left, other.left), top: Math.min(actual.top, other.top), right: Math.max(actual.right, other.right), bottom: Math.max(actual.bottom, other.bottom)} : actual,
         W = document.documentElement.clientWidth,
         H = document.documentElement.clientHeight,
         pad = 4,
@@ -35,7 +37,7 @@
       rect(panels[1], 0, bottom, W, H-bottom);
       rect(panels[2], 0, y, x, bottom-y);
       rect(panels[3], right, y, W-right, bottom-y);
-      rect(ring, x, y, right-x, bottom-y);
+      rect(ring, actual.left-4, actual.top-4, actual.width+8, actual.height+8);
       const rw = tip.offsetWidth, rh = tip.offsetHeight;
       let tx = Math.max(12, Math.min(W-rw-12, x)), ty;
       if(H-bottom>=rh+14)ty = bottom+12; else if(y>=rh+14)ty = y-rh-12; else if(W-right>=rw+14) {
@@ -45,7 +47,7 @@
         tx = x-rw-12;
         ty = Math.max(12, Math.min(H-rh-12, y));
       } else {
-        ty = Math.max(12, Math.min(H-rh-12, bottom-rh));
+        ty = actual.top>=rh+14 ? actual.top-rh-12 : Math.min(H-rh-12, actual.bottom+10);
       }
       Object.assign(tip.style, {left: tx+"px", top: ty+"px"});
     }
@@ -80,11 +82,12 @@
       }
     }
     // 激活指定目标，并在引导退出时恢复原焦点。
-    function show(node, step, index, total, onExit) {
+    function show(node, step, index, total, onExit, observed = null) {
       if(!node?.isConnected)return false;
       if(!active)oldFocus = document.activeElement;
       active = true;
       target = node;
+      observation = observed;
       exit = onExit;
       overlay.hidden = false;
       tip.replaceChildren();
@@ -100,7 +103,7 @@
       close.onclick = onExit;
       tip.append(close);
       const r = node.getBoundingClientRect();
-      if(r.top<80 || r.bottom>innerHeight-12)node.scrollIntoView({block: "center", behavior: "instant"});
+      if(r.top<80 || r.bottom>innerHeight-12)node.scrollIntoView({block: "nearest", behavior: "instant"});
       if(!node.matches("button,input,select,textarea,[tabindex]"))node.tabIndex = 0;
       node.focus({preventScroll: true});
       position();

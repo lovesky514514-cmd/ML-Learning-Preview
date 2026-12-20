@@ -13,7 +13,7 @@
       lastCorrect: correct
     };
   }
-  const empty = () => ({mastery: {}, completed: {}, pending: [], activeCourse: "ml", wrongbook: {}});
+  const empty = () => ({mastery: {}, completed: {}, pending: [], activeCourse: "ml", wrongbook: {}, firstAttempts: {}, exposures: {}});
   // 容错读取浏览器存储，旧版记录首次读取时迁移错题本。
   function get(key) {
     try {
@@ -25,6 +25,8 @@
         ...empty(),
         ...raw,
         mastery,
+        firstAttempts: object(raw.firstAttempts),
+        exposures: object(raw.exposures),
         completed: object(raw.completed),
         pending: Array.isArray(raw.pending)?raw.pending: [],
         wrongbook: raw.wrongbook ==null?migrateWrongbook(mastery): object(raw.wrongbook)
@@ -60,6 +62,23 @@
     }
     return book[id];
   }
-  const api = {score, empty, get, put, DAY, migrateWrongbook, changeWrongbook};
+  // 查看答案记录为学习行为；仅真实提交更新正确率和错题本。
+  function recordAttempt(state, id, value, correct, assistance, revealed, now = Date.now()) {
+    state.firstAttempts ||= {};
+    state.exposures ||= {};
+    if(revealed) {
+      state.exposures[id] = (state.exposures[id] || 0)+1;
+      return;
+    }
+    const aided = Math.max(assistance, state.exposures[id] ? 3 : 0);
+    if(!state.firstAttempts[id] && !state.mastery[id]?.attempts)
+      state.firstAttempts[id] = {value, correct, assistance: aided, ts: now};
+    state.mastery[id] = {...score(state.mastery[id], correct, now), lastValue: value, lastAssistance: aided};
+    if(!correct) {
+      const entry = changeWrongbook(state.wrongbook, id, "wrong", now);
+      entry.lastValue = value;
+    }
+  }
+  const api = {recordAttempt, score, empty, get, put, DAY, migrateWrongbook, changeWrongbook};
   if(typeof module !=="undefined")module.exports = api; else root.LearningState = api;
 })(typeof window ==="undefined"?globalThis: window);

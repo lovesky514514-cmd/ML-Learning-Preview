@@ -97,7 +97,7 @@
     account = acc;
     key = acc?"ml-v2:account:"+acc.id: guestKey;
     state = LearningState.get(key);
-    active = catalog.courses.some(c => c.id ===state.activeCourse)?state.activeCourse: "ml";
+    active = catalog.courses.some(c => c.id ===state.activeCourse && c.enabled)?state.activeCourse: "ml";
     $("course").value = active;
     updateCourseUI();
     refreshStatus();
@@ -157,10 +157,11 @@
     toast(action ==="add"?"已加入错题本": "已移出错题本");
   }
   // 累计掌握度和错题事件同步更新；首次与重答由提交标记区分。
-  function record(q, value, ok, assistance = 0, retry = false) {
-    retry = retry || !!state.mastery[q.id]?.attempts;
-    state.mastery[q.id] = LearningState.score(state.mastery[q.id], ok);
-    if(!ok)LearningState.changeWrongbook(state.wrongbook, q.id, "wrong");
+  function record(q, value, ok, assistance = 0, retry = false, revealed = false) {
+    retry = retry || !!state.mastery[q.id]?.attempts || !!state.exposures[q.id];
+    LearningState.recordAttempt(state, q.id, value, ok, assistance, revealed);
+    if(revealed) { save(); return; }
+    assistance = state.mastery[q.id].lastAssistance;
     state.practiceLog = (state.practiceLog || []).concat({question: q.id, correct: ok, assistance, retry, ts: Date.now()}).slice(-2000);
     if(account?.role ==="student") {
       const id = eventId();
@@ -170,7 +171,7 @@
     void sync();
   }
   const resolved = q => !!state.mastery[q.id]?.correct;
-  const completion = u => u.questions.every(resolved);
+  const completion = u => Curriculum.core(u).every(resolved);
   const course = () => catalog.courses.find(c => c.id ===active);
   function goto(page) {
     if(location.hash ==="#"+page) {
@@ -263,17 +264,17 @@
     }
     map.append(svg);
     ch.units.forEach((u, i) => {
-      const solved = u.questions.filter(resolved).length, done = completion(u), current = u ===next, pos = offset[i%8];
+      const core = Curriculum.core(u), solved = core.filter(resolved).length, done = completion(u), current = u ===next, pos = offset[i%8];
       const row = el("div", "trail-row");
       row.style.setProperty("--station-x", pos+"%");
-      const node = button("", () => start(u), "trail-node "+(done?"completed": current?"current": "upcoming")+(pos>=50?" label-left": " label-right"));
-      node.setAttribute("aria-label", u.title+" · "+(done?"已完成，重新练习": current?"继续学习": "预习")+" · "+solved+"/"+u.questions.length);
+      const node = button("", () => lesson(u), "trail-node "+(done?"completed": current?"current": "upcoming")+(pos>=50?" label-left": " label-right"));
+      node.setAttribute("aria-label", u.title+" · "+(done?"已完成，重新练习": current?"继续学习": "预习")+" · "+solved+"/"+core.length);
       const face = el("span", "node-face");
       face.append(icon(done?glyphs.check: glyphs[icons[i%8]]));
       const ring = el("span", "node-ring");
-      ring.style.setProperty("--mastery", solved/u.questions.length*100+"%");
+      ring.style.setProperty("--mastery", solved/core.length*100+"%");
       const label = el("span", "node-label");
-      label.append(el("span", "node-title", u.title), el("span", "node-status", done?"已完成": current?"开始学习  ·  "+solved+"/"+u.questions.length: "第 "+(i+1)+" 关 · "+u.questions.length+" 题"));
+      label.append(el("span", "node-title", u.title), el("span", "node-status", done?"已完成": current?"开始学习  ·  "+solved+"/"+core.length: "第 "+(i+1)+" 关 · "+core.length+" 题"));
       node.append(ring, face, label);
       row.append(node);
       map.append(row);
@@ -333,14 +334,14 @@
     const railBody = el("div", "rail-body");
     rail.append(railBody);
     const mini = el("div", "rail-mini");
-    for(const [label, path, fn] of [["继续学习", glyphs.book, () => next?start(next): goto("practice")], ["学习档案", glyphs.graph, () => goto("profile")], ["错题复习", glyphs.clock, () => goto("practice")], ["算法实验", glyphs.test, () => goto("lab")]]) {
+    for(const [label, path, fn] of [["继续学习", glyphs.book, () => next?lesson(next): goto("practice")], ["学习档案", glyphs.graph, () => goto("profile")], ["错题复习", glyphs.clock, () => goto("practice")], ["算法实验", glyphs.test, () => goto("lab")]]) {
       const b = button("", fn, "icon-btn");
       b.title = label;
       b.setAttribute("aria-label", label);
       b.append(icon(path));
       mini.append(b);
     }
-    mini.append(el("b", "", sum.pct+"%"));
+    mini.append(el("b", "", Math.round(completed/localUnits.length*100)+"%"));
     rail.append(mini);
     const feedHeader = el("div", "feed-heading");
     feedHeader.append(el("h1", "", "学习地图"), el("span", "feed-count", completed+" / "+localUnits.length+" 关"));
@@ -354,13 +355,9 @@
       upcoming.append(row);
     });
     feed.append(upcoming);
-    const nextBox = el("section", "next-lesson"), nextIcon = el("span", "next-lesson-icon");
-    nextIcon.append(icon(glyphs.spark));
-    nextBox.append(nextIcon, el("div", "next-label", next?"下一关": "复习时间"), el("h2", "", next?.title || "巩固已学知识"), button(next?"开始学习": "开始复习", () => next?start(next): goto("practice"), "primary wide"));
-    railBody.append(nextBox);
     const progress = card("学习进度"), count = el("div", "progress-count");
-    count.append(el("strong", "", sum.pct+"%"), el("span", "muted", completed+"/"+localUnits.length+" 关已完成"));
-    progress.append(count, bar(sum.pct));
+    count.append(el("strong", "", Math.round(completed/localUnits.length*100)+"%"), el("span", "muted", completed+"/"+localUnits.length+" 关已通过"));
+    progress.append(count, bar(completed/localUnits.length*100));
     const statRow = el("div", "rail-stat");
     statRow.append(stat(sum.done, "已答对"), stat(sum.due, "错题本"));
     progress.append(statRow, button("查看学习档案", () => goto("profile"), "wide secondary"));
@@ -379,6 +376,35 @@
     grid.append(feed, rail);
     screen.append(grid);
   }
+  // 先建立概念和例子，再开始短练习；实验入口直接打开相关实验。
+  function lesson(unit) {
+    cleanup();
+    closeRail();
+    document.body.classList.remove("learn-page");
+    document.body.classList.add("lesson-mode");
+    screen.replaceChildren();
+    window.scrollTo(0, 0);
+    const layout = el("article", "lesson-intro"), main = el("div", "lesson-main"), visual = el("aside", "lesson-example");
+    const back = button("← 学习地图", () => goto("learn"), "quiet");
+    main.append(back, el("span", "lesson-kicker", "第 "+Number(unit.questions[0].chapter)+" 章 · "+unit.topic), el("h1", "", unit.title), el("p", "lesson-concept", unit.lesson));
+    visual.append(el("h2", "", "动手想一想"), el("p", "", Curriculum.example(unit)));
+    const core = Curriculum.core(unit), extra = Curriculum.extra(unit);
+    if(unit.id ==="ml-01-07") {
+      const output = el("pre", "notebook-output", "尚未执行");
+      let x;
+      const run = () => output.textContent = x ===undefined?"NameError: x 未定义":"输出 "+(2*x+1);
+      visual.append(el("code", "", "In [1]: x = 4"), button("运行单元 1", () => { x = 4; output.textContent = "变量 x = 4"; }, "secondary"),
+        el("code", "", "In [2]: print(2*x+1)"), button("运行单元 2", run, "secondary"),
+        button("重启模拟内核", () => { x = undefined; output.textContent = "内核已重启"; }, "quiet"), output,
+        el("p", "small", "此处演示变量依赖与执行顺序。"));
+    }
+    const labs = {"ml-02-01":"fit","ml-02-02":"fit","ml-02-03":"surface","ml-02-04":"train","ml-02-05":"train","ml-02-06":"plane","ml-01-06":"projection","ml-02-07":"projection"};
+    if(labs[unit.id])visual.append(button("打开关联实验 ↗", () => { sessionStorage.setItem("ml-lab-open", labs[unit.id]); goto("lab"); }, "secondary"));
+    main.append(button((state.drafts?.[unit.id]?"继续练习":"开始练习")+" · "+core.length+" 题", () => start(unit), "primary lesson-start"),
+      button("拓展练习 · "+extra.length+" 题", () => start(unit, extra), "secondary lesson-extra"));
+    layout.append(main, visual);
+    screen.append(layout);
+  }
   // 以关卡或题目集合为草稿标识，退出后可恢复未完成练习。
   function start(unit, subset) {
     cleanup();
@@ -388,12 +414,13 @@
     screen.replaceChildren();
     window.scrollTo(0, 0);
     $("breadcrumb").textContent = unit.title;
-    const qs = subset || unit.questions, draftId = unit.id || "review:"+qs.map(q => q.id).join(",");
+    const qs = subset || Curriculum.core(unit), draftId = subset ? "practice:"+qs.map(q => q.id).join(",") : unit.id;
     state.drafts = state.drafts || {};
     Quiz.mount(screen, unit, qs, {
       el,
       button,
       record,
+      wasExposed: q => !!state.exposures[q.id],
       inWrongbook,
       changeBook,
       draft: state.drafts[draftId],
@@ -406,19 +433,35 @@
         save();
       },
       context: q => byUnit.get(q.unit) || unit,
-      classStats: async q => apiEnabled && account?.role ==="student"?request("/api/question-stats?id="+encodeURIComponent(q.id)): null,
+      classStats: apiEnabled && account?.role ==="student" ? q => request("/api/question-stats?id="+encodeURIComponent(q.id)) : null,
       finish: (done, correct, total, assisted, first) => {
         if(!done) {
           render();
           return;
         }
         screen.replaceChildren();
-        const c = el("section", "lesson-result"), mark = el("div", "result-mark");
-        mark.append(icon(glyphs.check));
-        c.append(mark, el("h2", "", "关卡完成"), el("p", "muted", unit.title), el("h1", "", correct+" / "+total+" 道答对"), el("p", "muted", "本轮首次独立答对 "+first+" / "+total+" · 重答不改变首次成绩"), bar(correct/total*100), el("p", "muted", assisted?assisted+" 道使用提示或查看答案 · 仅练习记录": correct ===total?"全部答对！": "错题已记录，可继续复习。"), button("返回学习路径", () => goto("learn"), "primary wide"), button("查看错题", () => goto("practice"), "secondary wide"));
+        const passed = !subset && completion(unit), c = el("section", "lesson-result"+(passed?" passed":"")), mark = el("div", "result-mark");
+        mark.append(icon(passed?glyphs.check:glyphs.book));
+        if(passed || subset && correct ===total)delete state.drafts[draftId];
+        save();
+        c.append(mark, el("h2", "", subset?"本轮复习结束":passed?"关卡已通过":"本轮结束 · 尚未通过"),
+          el("p", "muted", unit.title), el("h1", "", correct+" / "+total+" 道本轮答对"),
+          el("p", "muted", "本轮首次独立答对 "+first+" / "+total+" · 重答属于练习"),
+          bar(correct/total*100));
+        if(assisted)c.append(el("p", "muted", assisted+" 道使用提示或查看答案"));
+        if(!subset && !passed)c.append(el("p", "", "核心题全部答对即可通过，未答对的题可以继续订正。"),
+          button("继续订正", () => start(unit), "primary wide"));
+        if(passed)c.append(button("拓展练习 · "+Curriculum.extra(unit).length+" 题", () => start(unit, Curriculum.extra(unit)), "secondary wide"));
+        c.append(button("返回学习路径", () => goto("learn"), "primary wide"), button("查看错题本", () => goto("practice"), "secondary wide"));
         screen.append(c);
       }
     });
+  }
+  function displayAnswer(q, value) {
+    if(q.type ==="s")return q.options[value] || String(value);
+    if(q.type ==="m" || q.type ==="o")return value.map(i => q.options[i]).join("、");
+    if(q.type ==="p")return value.join("、");
+    return String(value);
   }
   // 错题本支持按订正状态筛选、搜索和批量复习。
   function practice() {
@@ -431,7 +474,7 @@
       filters = el("div", "wrongbook-filters");
     let filter = "all";
     const batch = button("开始复习", () => {
-      const items = visible().slice(0, 8);
+      const items = visible().slice(0, 4);
       if(items.length)start({title: "错题复习"}, items);
     }, "primary");
     header.append(numbers, batch);
@@ -490,9 +533,10 @@
           meta = el("div", "wrongbook-meta");
         meta.append(el("span", "pill "+(corrected?"green": entry.wrongCount?"wrongbook-red": "gold"), corrected?"已订正": entry.wrongCount?"待巩固": "手动添加"), el("span", "small muted", types[q.type] || ""), el("span", "small muted", "答错 "+entry.wrongCount+" 次"));
         main.append(meta, el("strong", "wrongbook-prompt", q.prompt), el("span", "small muted", byUnit.get(q.unit)?.title || ""));
+        if(entry.lastValue != null)main.append(el("span", "small wrongbook-answer", "最近错误作答："+displayAnswer(q, entry.lastValue)));
         const actions = el("div", "wrongbook-actions");
         const normalActions = () => {
-          actions.replaceChildren(button("复习", () => start({title: "错题复习"}, [q]), "secondary"), button("移出", confirmRemoval, "quiet wrongbook-remove"));
+          actions.replaceChildren(button("复习原题", () => start({title: "错题复习"}, [q]), "secondary"), button("同知识点", () => { const related = Curriculum.transfer(byUnit.get(q.unit), q); if(related)start({title: "同知识点练习"}, [related]); }, "secondary"), button("移出", confirmRemoval, "quiet wrongbook-remove"));
         };
         function confirmRemoval() {
           actions.replaceChildren(button("确认移出", () => {
@@ -519,7 +563,9 @@
       correct = m.reduce((s, v) => s+v.correct, 0),
       box = card(c.title),
       stats = el("div", "stat-grid");
-    stats.append(stat(sum.done+"/"+sum.qs.length, "已答对"), stat(attempts, "累计提交"), stat(attempts?Math.round(correct/attempts*100)+"%": "—", "练习正确率"), stat(sum.due, "错题本"));
+    stats.append(stat(c.chapters.flatMap(ch => ch.units).filter(completion).length+"/"+c.chapters.flatMap(ch => ch.units).length, "关卡已通过"), stat(attempts, "累计提交"), stat(attempts?Math.round(correct/attempts*100)+"%": "—", "练习正确率"), stat(sum.due, "错题本"));
+    const first = sum.qs.map(q => state.firstAttempts[q.id]).filter(Boolean);
+    if(first.length)stats.append(stat(first.filter(v => v.correct && v.assistance ===0).length+"/"+first.length, "首次独立答对（新版记录）"));
     box.append(stats);
     screen.append(box);
     const detail = card("章节进度");
@@ -533,7 +579,9 @@
       const blob = new Blob([JSON.stringify( {
         course: c.id,
         mastery: Object.fromEntries(sum.qs.filter(q => state.mastery[q.id]).map(q => [q.id, state.mastery[q.id]])),
-        wrongbook: Object.fromEntries(sum.qs.filter(inWrongbook).map(q => [q.id, state.wrongbook[q.id]]))
+        wrongbook: Object.fromEntries(sum.qs.filter(inWrongbook).map(q => [q.id, state.wrongbook[q.id]])),
+        firstAttempts: state.firstAttempts,
+        exposures: state.exposures
       }, null, 2)], {type: "application/json"});
       const a = el("a");
       a.href = URL.createObjectURL(blob);
@@ -682,6 +730,8 @@
       goto("learn");
     }, "course-choice");
     item.dataset.course = c.id;
+    item.disabled = !c.enabled;
+    option.disabled = !c.enabled;
     item.setAttribute("aria-pressed", "false");
     const mark = el("span", "course-mark "+c.id);
     mark.append(courseMark(c.id));
@@ -710,7 +760,7 @@
       closeRail();
     }
   });
-  active = catalog.courses.some(c => c.id ===state.activeCourse)?state.activeCourse: "ml";
+  active = catalog.courses.some(c => c.id ===state.activeCourse && c.enabled)?state.activeCourse: "ml";
   $("course").value = active;
   updateCourseUI();
   $("course").onchange = () => {
