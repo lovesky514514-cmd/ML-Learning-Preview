@@ -153,10 +153,13 @@
       shade.hidden = true;
       refreshPanelLayout();
     }
-    // 区分移动端抽屉与桌面独立折叠状态。
+    // 窄屏跳至参数时，为吸顶图表预留空间，避免控件被遮挡。
     function togglePanel() {
       if(narrow.matches) {
-        side.scrollIntoView({block:"center", behavior:"smooth"});
+        const sticky = getComputedStyle(grid).position === "sticky";
+        const header = document.querySelector(".topbar")?.getBoundingClientRect().height || 68;
+        const reserved = header + (sticky ? grid.offsetHeight : 0) + 8;
+        window.scrollBy({top: side.getBoundingClientRect().top - reserved, behavior: "smooth"});
       }
       else {
         panelCollapsed = !panelCollapsed;

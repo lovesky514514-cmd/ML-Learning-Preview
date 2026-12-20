@@ -3843,8 +3843,10 @@ dialog input,textarea {
   .lab-workspace .lab-card-heading h2 { font-size: 15px; margin: 0; }
   .lab-workspace .camera-tools button { font-size: 11px; padding: 4px 8px; min-height: 30px; }
   .lab-workspace .plot-key { margin: 4px 0; }
-  .lab-workspace .lab-stats { margin: 2px 0 0; padding-top: 3px; }
-  .lab-workspace .lab-stats .stat { padding: 3px 5px; }
+  .lab-workspace .lab-stats { margin: 2px 0 0; padding-top: 3px; grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .lab-workspace .lab-stats .stat { padding: 3px 5px; min-width: 0; }
+  .lab-workspace .lab-stats .stat strong { font-size: 14px; }
+  .lab-workspace .lab-stats .stat span { font-size: 10px; line-height: 1.35; }
   .lab-workspace .lab-tabs { gap: 5px; margin-bottom: 10px; }
   .lab-tabs .tab { min-height: 36px; padding: 5px 9px; }
   .lab-side .slider-row input { min-height: 32px; }
