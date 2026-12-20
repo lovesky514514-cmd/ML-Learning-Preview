@@ -79,7 +79,9 @@
         const d = el("section", "exam-question");
         d.append(el("h3", "", (i+1)+". "+q.prompt));
         if(q.type ==="s") {
-          q.options.forEach((op, j) => {
+          // 展示顺序独立于服务端使用的原始选项索引。
+          QuizState.shuffleOptions(q).forEach(j => {
+            const op = q.options[j];
             const l = el("label"), r = el("input");
             r.type = "radio";
             r.name = "q-"+q.id;

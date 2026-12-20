@@ -1,6 +1,21 @@
 (function(root) {
   const clone = v => JSON.parse(JSON.stringify(v));
   const initial = q => q.type ==="m" || q.type ==="o"?[]: q.type ==="p"?q.items.map(() => ""): null;
+  // 使用 Fisher–Yates 洗牌，只改变展示索引，不改题库答案。
+  function shuffleOptions(q, random = Math.random) {
+    const order = (q.options || []).map((_, i) => i);
+    for(let i = order.length-1; i>0; i--) {
+      const j = Math.floor(random()*(i+1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  }
+  // 旧草稿没有排列字段时补全；异常排列不影响原始作答索引。
+  function restoreOrder(q, order) {
+    const n = q.options?.length || 0;
+    return Array.isArray(order) && order.length ===n && new Set(order).size ===n &&
+      order.every(i => Number.isInteger(i) && i>=0 && i<n) ? order : shuffleOptions(q);
+  }
   // 题号和题目版本组成草稿签名，题库变更后不复用旧草稿。
   function create(questions, saved) {
     const signature = questions.map(q => q.id+":"+q.version).join("|");
@@ -8,11 +23,16 @@
     Number.isInteger(saved.index) && saved.index>=0 && saved.index<questions.length &&
     saved.items.every((item, i) => item && Number.isInteger(item.attempts) && item.attempts>=0 &&
     Number.isInteger(item.help) && item.help>=0 && item.help<=3 && typeof item.checked ==="boolean" &&
-    (!item.checked || item.last) && (!["m", "o", "p"].includes(questions[i].type) || Array.isArray(item.value))))return clone(saved);
+    (!item.checked || item.last) && (!["m", "o", "p"].includes(questions[i].type) || Array.isArray(item.value)))) {
+      const session = clone(saved);
+      // 恢复排列及原始选项索引，保证切题、刷新、订正一致。
+      session.items.forEach((item, i) => { item.order = restoreOrder(questions[i], item.order); });
+      return session;
+    }
     return {
       signature,
       index: 0,
-      items: questions.map(q => ({value: initial(q), help: 0, checked: false, first: null, last: null, attempts: 0}))
+      items: questions.map(q => ({value: initial(q), order: shuffleOptions(q), help: 0, checked: false, first: null, last: null, attempts: 0}))
     };
   }
   // 保留首次提交快照，之后的重答只更新最近一次记录。
@@ -61,6 +81,6 @@
       total: items.length
     };
   }
-  const api = {create, submit, retry, valid, result};
+  const api = {create, submit, retry, valid, result, shuffleOptions};
   if(typeof module !=="undefined")module.exports = api; else root.QuizState = api;
 })(typeof window ==="undefined"?globalThis: window);

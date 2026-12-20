@@ -4,6 +4,8 @@
   function mount(container, unit, questions, api) {
     const {el, button} = api, session = QuizState.create(questions, api.draft);
     const persist = () => api.saveDraft?.(session);
+    // 首次显示即保存排列，尚未作答就刷新也不会重新洗牌。
+    persist();
     const types = {s: "单选题", m: "多选题", n: "计算题", f: "填空题", o: "排序题", p: "配对题"};
     // 将六类题型的结构化答案转换为学生可读文本。
     function answerText(q) {
@@ -181,6 +183,7 @@
       const questionArea = el("div", "quiz-question-area");
       while(card.firstChild)questionArea.append(card.firstChild);
       const interaction = el("div", "quiz-interaction");
+      interaction.append(el("h3", "quiz-answer-title", q.type ==="m"?"选择所有正确项":"作答"));
       card.append(questionArea, interaction);
       const options = el("div", "option-grid");
       let check;
@@ -204,8 +207,9 @@
         // 排序反馈按学生作答顺序呈现；未提交时允许重排。
         function refresh() {
           list.replaceChildren();
-          const order = q.type ==="o" && checked && last.revealed?q.answer:q.type ==="o" && checked?[...item.value, ...q.options.map((_, i) => i).filter(i => !item.value.includes(i))]: q.options.map((_, i) => i);
-          order.forEach(i => {
+          // 展示字母取当前位置，提交值始终使用题库原始索引。
+          const order = q.type ==="o" && checked && last.revealed?q.answer:q.type ==="o" && checked?[...item.value, ...item.order.filter(i => !item.value.includes(i))]: item.order;
+          order.forEach((i, displayIndex) => {
             const hit = q.type ==="s"?item.value ===i: item.value.includes(i), pos = q.type ==="o"?item.value.indexOf(i): -1;
             const node = button("", () => {
               if(checked)return;
@@ -215,7 +219,7 @@
             }, "option"+(hit?" selected": ""));
             node.disabled = checked || (q.type ==="o" && hit);
             node.setAttribute("aria-pressed", String(hit));
-            node.append(el("span", "option-k", q.type ==="o" && hit?String(pos+1): String.fromCharCode(65+i)), el("span", "option-text", q.options[i]));
+            node.append(el("span", "option-k", q.type ==="o" && checked && last.revealed?String(displayIndex+1): q.type ==="o" && hit?String(pos+1): String.fromCharCode(65+displayIndex)), el("span", "option-text", q.options[i]));
             if(checked) {
               if(q.type ==="o") {
                 if(last.revealed)reference(node, "第 "+(q.answer.indexOf(i)+1)+" 步"); else if(hit)tag(node, q.answer[pos] ===i, q.answer[pos] ===i?"✓ 顺序正确": "✗ 应为第 "+(q.answer.indexOf(i)+1)+" 步");
@@ -240,8 +244,8 @@
           const row = el("div", "pair-row"), select = el("select"), blank = el("option", "", "请选择");
           blank.value = "";
           select.append(blank);
-          q.options.forEach(v => {
-            const o = el("option", "", v);
+          item.order.forEach(i => {
+            const v = q.options[i], o = el("option", "", v);
             o.value = v;
             select.append(o);
           });

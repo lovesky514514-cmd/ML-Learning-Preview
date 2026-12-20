@@ -1084,7 +1084,7 @@ window.COURSE_CATALOG = {
                     "无监督任务应用",
                     "Google MLCC / 西瓜书基础知识（原创题）"
                   ],
-                  "explanation": "前两项可以基于观测结构开展，后两项需要参考目标。",
+                  "explanation": "异常观测识别与相似客户分组可以基于观测结构开展；监督回归和有标签分类需要参考目标。",
                   "version": 1,
                   "options": [
                     "用历史温度目标训练回归模型",
@@ -2716,7 +2716,7 @@ window.COURSE_CATALOG = {
                     "专业验证与综合",
                     "Google MLCC / 西瓜书基础知识（原创题）"
                   ],
-                  "explanation": "前者在预测时可用，后两者在预测时尚未知。",
+                  "explanation": "原材料配比在预测时已知，而实测强度和破坏后的测量值尚未取得。",
                   "version": 1,
                   "options": [
                     "原材料配比",
