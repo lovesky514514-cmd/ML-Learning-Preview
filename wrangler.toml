@@ -12,5 +12,5 @@ DEMO_MODE = "1"
 [[d1_databases]]
 binding = "DB"
 database_name = "ml-learning-demo"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "23ced7c9-53ad-485d-b3e4-33a565a3adb6"
 migrations_dir = "cloudflare/migrations"
