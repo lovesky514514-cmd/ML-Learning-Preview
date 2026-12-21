@@ -2,7 +2,7 @@
 
 <h1 align="center">机器学习｜互动教学平台</h1>
 
-<p align="center">V3.2.3 Beta · 中文机器学习课程与可视化实验</p>
+<p align="center">V3.3.0 Beta · 中文机器学习课程与可视化实验</p>
 
 <p align="center">
   <a href="https://lovesky514514-cmd.github.io/ML-Learning-Preview/">在线体验</a> ·
@@ -12,7 +12,7 @@
 
 面向大学零基础学生的交互式机器学习教学平台。将理论学习、分段练习、错题复习和科学计算实验组织为一条学习路径，无需安装额外软件即可在浏览器体验。
 
-本仓库是 **公开前端体验版**。完整课堂服务、教师管理端、正式考核题库及课程原始实验包不在此仓库分发。
+本仓库提供 GitHub Pages 访客体验及 Cloudflare Workers + D1 课堂测试版。真实账号名单通过 Worker Secret 配置，不随源码发布。正式考核题库及课程原始实验包不公开。
 
 ## 课程与功能
 
@@ -47,6 +47,7 @@
 | LocalStorage | 访客学习记录、草稿与个性化设置 |
 | Node.js 内置测试模块 | 科学算法、答题状态、提示题库与异常数据回归 |
 | GitHub Pages | 静态公开体验部署 |
+| Cloudflare Workers + D1 | 测试账号会话、权限隔离、服务器判分、学习事件和教师统计 |
 
 ## 从源码运行
 
@@ -64,6 +65,38 @@ python -m http.server 8080
 node --test tests/*.test.js
 ```
 
+## 课堂测试版
+
+学生填写学号和姓名，教师填写编号和姓名；只有名单中的匹配身份才可登录。教师可查看学生关卡完成情况、累计提交次数、练习正确率、首次独立答对、错题与查看答案记录。访客与登录账号数据独立存储。
+
+姓名与编号不是保密凭证，仅适用于隔离的功能测试，不能用于真实班级或正式考核。上线前需更换为学校统一身份认证或独立凭证，并为教师账号启用更强验证。不要将真实名单填入源码、提交日志或 GitHub Actions 日志。
+
+部署需 Node.js 24+ 和 Cloudflare 授权：
+
+```bash
+npx wrangler login
+npx wrangler d1 create ml-learning-demo
+# 将返回的数据库 ID 填入 wrangler.toml 的 database_id
+npx wrangler d1 migrations apply ml-learning-demo --remote
+node cloudflare/build.mjs
+npx wrangler deploy
+npx wrangler secret put DEMO_ROSTER
+```
+
+最后一个命令交互输入仅用于测试的 JSON 名单格式，例如：
+
+```json
+[{"role":"student","id":"123456","name":"示例学生"},{"role":"teacher","id":"999","name":"示例教师"}]
+```
+
+Worker 使用同源 API 与 HttpOnly 会话 Cookie；数据库保存服务端判分日志，客户端只缓存未同步记录及草稿。当前 D1 测试规模限制为 100 个账号。GitHub Pages 仍仅提供访客体验。
+
+```bash
+node --test tests/classroom.test.mjs
+```
+
+课堂接口测试使用 Node SQLite 适配 D1 接口，不替代真实 Cloudflare 部署后的端到端验收。
+
 ## 仓库结构
 
 | 路径 | 用途 |
@@ -76,6 +109,8 @@ node --test tests/*.test.js
 | `core/science.js` / `core/scene3d.js` | 数值计算与三维渲染 |
 | `core/state.js` / `core/quiz-state.js` / `core/guide.js` | 本地状态、答题会话与硬引导 |
 | `assets/` | 项目图标 |
+| `teacher.html` / `teacher.js` / `teacher.css` | 独立教师端与学习记录查询 |
+| `cloudflare/` / `wrangler.toml` | 课堂 API、数据库迁移及发布配置 |
 | `tests/` | 可独立运行的公开回归测试 |
 | `design/` | 历史设计样例与隔离的错题本验收页 |
 | `vendor/` | 第三方 Three.js 及许可证 |
@@ -84,8 +119,9 @@ node --test tests/*.test.js
 
 公开版的练习答案随题库一起发布，仅用于学习反馈，不可作为防作弊考核系统。访客学习记录保存在当前浏览器，清除站点数据或更换设备可能丢失记录；体验卷不提交教师，不计入课堂成绩。
 
-V3.2.0 修复参考答案与实际作答的统计混淆，统一残差符号，重构核心关卡、桌面答题与移动实验。旧版历史成绩无法完整反推出查看答案事件，保留原有记录。公开版没有包含真实学生数据、教师端或正式考核后端。
+V3.2.0 修复参考答案与实际作答的统计混淆，统一残差符号，重构核心关卡、桌面答题与移动实验。旧版历史成绩无法完整反推出查看答案事件，保留原有记录。公开仓库不包含真实学生名单、学习数据或正式考核后端。课堂测试端的题库仍然公开，因此不用于正式评分。
 
 ## 第三方许可
 
 Three.js r180 与 OrbitControls 沿用其 [MIT 许可证](vendor/THREE-LICENSE.txt)。第三方代码保持原样。本仓库未发布第一方源码的通用开源许可证；公开可访问不等同于授予任意再分发许可。
+

@@ -3877,3 +3877,12 @@ dialog input,textarea {
 @media(max-width: 1000px) and (max-height: 540px) {
   .lab-workspace .lab-grid { position: relative; top: auto; }
 }
+
+
+/* 登录身份使用独立选项，保留原有课堂按钮样式。 */
+.auth-role{display:flex;gap:12px;border:0;padding:0;margin:18px 0 8px}
+.auth-role legend{font-weight:700;margin-bottom:8px}
+.auth-role label{display:flex;flex:1;align-items:center;gap:8px;border:1px solid #c9d9d5;border-radius:12px;padding:12px;margin:0;cursor:pointer}
+.auth-role label:has(input:checked){background:#e4f3ed;border-color:#38816d;color:#24614f}
+.auth-role input[type=radio]{width:18px;height:18px;margin:0;accent-color:#27816d}
+#authDialog{max-width:min(420px,calc(100vw - 32px))}

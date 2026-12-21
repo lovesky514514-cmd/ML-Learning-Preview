@@ -18,9 +18,9 @@
     const rule = card("提交规则");
     rule.append(el("p", "", "每章 8 题，总分 100。每题 12.5 分，所有题目作答后才能交卷。"), el("p", "small muted", "考核不提供提示或答案，交卷后不可修改；平时练习、提示与答案查看不计入正式成绩。"));
     container.append(rule);
-    if(preview || !account) {
+    if(preview || account?.demo || !account) {
       const c = card("尚未连接课堂考核");
-      c.append(el("p", "muted", preview?"以下为本机体验卷，不提交给教师。": "登录学生账号后开放正式考核。"), button(preview?"体验考核流程": "学生登录", () => preview?paper({questions: demo, exam_id: "demo", chapter: "demo"}, true): openLogin(), "primary"));
+      c.append(el("p", "muted", (preview || account?.demo)?"当前仅提供体验卷，不提交正式成绩。": "请先登录课堂测试账号。"), button((preview || account?.demo)?"体验考核流程": "学生登录", () => (preview || account?.demo)?paper({questions: demo, exam_id: "demo", chapter: "demo"}, true): openLogin(), "primary"));
       container.append(c, formHost);
       return;
     }
@@ -146,3 +146,4 @@
   }
   window.Exam = {mount};
 })();
+

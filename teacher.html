@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>机器学习 · 教师端</title>
+<link rel="icon" href="assets/brand-icon.png">
+<link rel="stylesheet" href="teacher.css?v=3.3.0">
+<script defer src="teacher.js?v=3.3.0"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="assets/brand-icon.png" width="42" height="42" alt="">机器学习<span>教师端</span></a>
+  <div class="account"><span id="identity"></span><button id="logout" hidden>退出登录</button></div>
+</header>
+<main>
+  <p class="notice">课堂测试版 · 练习数据仅用于功能验收，不计入正式成绩。</p>
+  <section id="status" role="status"><h1>正在验证教师身份</h1><p>请稍候。</p></section>
+  <section id="dashboard" hidden>
+    <div class="heading"><h1>学生学习情况</h1><button id="refresh" class="secondary">刷新记录</button></div>
+    <div class="metrics" id="metrics"></div>
+    <section class="panel">
+      <div class="heading"><h2>学生名单</h2><input id="search" type="search" placeholder="搜索姓名或学号" aria-label="搜索姓名或学号"></div>
+      <div id="students" class="student-list"></div>
+    </section>
+    <section class="panel" id="detail" hidden></section>
+    <p id="message" role="status" aria-live="polite"></p>
+  </section>
+</main>
+</body>
+</html>

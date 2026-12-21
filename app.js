@@ -76,8 +76,8 @@
     refreshStatus();
   }
   function refreshStatus() {
-    $("mode").textContent = account?account.role ==="teacher"?"教师账号": account.id+" · 学生": "访客学习";
-    $("account").textContent = preview?"访客体验": account?"退出 "+account.id: "登录";
+    $("mode").textContent = account?account.role ==="teacher"?"教师账号": account.name+" · 学生": "访客学习";
+    $("account").textContent = preview?"访客体验": account?"退出 "+account.name: "登录";
     $("sync").textContent = state.pending.length?state.pending.length+" 条待同步": account?"同步记录": "本机记录";
   }
   // 同源请求携带 CSRF 凭据；失败由调用方处理，不吞掉服务端错误。
@@ -88,14 +88,15 @@
       options.headers = {"Content-Type": "application/json", "X-Course-Request": "1", "X-Course-Csrf": account?.csrf || ""};
       options.body = JSON.stringify(data);
     }
-    const rsp = await fetch(path, options), result = await rsp.json();
+    const rsp = await fetch(path, options);
+    const result = await rsp.json().catch(() => ({error: "课堂服务暂不可用"}));
     if(!rsp.ok)throw Error(result.error || "请求失败");
     return result;
   }
   // 切换账号同时切换状态命名空间，避免混用访客与学生记录。
   function selectAccount(acc) {
     account = acc;
-    key = acc?"ml-v2:account:"+acc.id: guestKey;
+    key = acc?"ml-v4:student:"+acc.id: guestKey;
     state = LearningState.get(key);
     active = catalog.courses.some(c => c.id ===state.activeCourse && c.enabled)?state.activeCourse: "ml";
     $("course").value = active;
@@ -111,7 +112,7 @@
     try {
       while(state.pending.length && account?.id ===owner) {
         const event = state.pending[0];
-        await request(event.kind ==="wrongbook"?"/api/wrongbook": "/api/attempt", event);
+        await request(event.kind ==="wrongbook"?"/api/wrongbook":event.kind ==="exposure"?"/api/exposure":"/api/attempt", event);
         if(account?.id !==owner || key !==ownerKey)return;
         state.pending.shift();
         save();
@@ -120,20 +121,15 @@
       const res = await request("/api/state");
       if(account?.id !==owner || key !==ownerKey)return;
       // 未提交事件仍保留；服务端结果合并后重新应用这一部分本地预测状态。
-      const merged = {...res.mastery}, book = {...res.wrongbook};
+      const merged = {...LearningState.empty(), ...res};
       for(const ev of state.pending) {
         const q = byId.get(ev.question);
         if(!q)continue;
-        if(ev.kind ==="wrongbook") {
-          LearningState.changeWrongbook(book, q.id, ev.action);
-          continue;
-        }
-        const ok = ev.assistance ===4?false: Science.mark(q, ev.answer);
-        merged[q.id] = LearningState.score(merged[q.id], ok);
-        if(!ok)LearningState.changeWrongbook(book, q.id, "wrong");
+        if(ev.kind ==="wrongbook")LearningState.changeWrongbook(merged.wrongbook, q.id, ev.action);
+        else if(ev.kind ==="exposure")LearningState.recordAttempt(merged, q.id, null, false, 4, true);
+        else LearningState.recordAttempt(merged, q.id, ev.answer, Science.mark(q, ev.answer), ev.assistance, false);
       }
-      state.mastery = merged;
-      state.wrongbook = book;
+      for(const field of ["mastery","wrongbook","firstAttempts","exposures"])state[field] = merged[field];
       save();
       completedSync = true;
     } catch(err) {
@@ -160,7 +156,12 @@
   function record(q, value, ok, assistance = 0, retry = false, revealed = false) {
     retry = retry || !!state.mastery[q.id]?.attempts || !!state.exposures[q.id];
     LearningState.recordAttempt(state, q.id, value, ok, assistance, revealed);
-    if(revealed) { save(); return; }
+    if(revealed) {
+      if(account?.role ==="student")state.pending.push({kind:"exposure", event_id:eventId(), question:q.id, version:q.version});
+      save();
+      void sync();
+      return;
+    }
     assistance = state.mastery[q.id].lastAssistance;
     state.practiceLog = (state.practiceLog || []).concat({question: q.id, correct: ok, assistance, retry, ts: Date.now()}).slice(-2000);
     if(account?.role ==="student") {
@@ -628,8 +629,8 @@
       }
     }, "danger"));
     const status = card("账号");
-    status.append(el("p", "", preview?"公开体验 · 记录仅保存在本浏览器": account?account.id: "未登录"));
-    if(!preview)status.append(button(account?"退出登录": "学生登录", () => $("account").click(), "secondary"));
+    status.append(el("p", "", preview?"公开体验 · 记录仅保存在本浏览器": account?account.name+" · "+account.id: "未登录"));
+    if(!preview)status.append(button(account?"退出登录": "课堂登录", () => $("account").click(), "secondary"));
     screen.append(box, data, status);
   }
   // 切换路由前释放实验计时器、监听器及三维资源。
@@ -674,13 +675,19 @@
     $("authError").textContent = "";
     $("authDialog").showModal();
   }
+  $("loginForm").addEventListener("change", e => {
+    if(e.target.name ==="role")$("idLabel").textContent = e.target.value ==="teacher"?"教师编号":"学号";
+  });
   $("cancelLogin").onclick = () => $("authDialog").close();
   // 正式部署的登录、退出与恢复会话；公开体验不发送账号请求。
   $("loginForm").onsubmit = async e => {
     e.preventDefault();
-    const f = new FormData(e.target);
+    const f = new FormData(e.target), submit = e.target.querySelector('[type="submit"]');
+    if(submit.disabled)return;
+    submit.disabled = true;
+    $("authError").textContent = "";
     try {
-      const r = await request("/api/login", {id: f.get("id"), code: f.get("code")});
+      const r = await request("/api/login", {role:f.get("role"), id:f.get("id"), name:f.get("name")});
       if(r.account.role ==="teacher") {
         location.href = "/teacher.html";
         return;
@@ -688,15 +695,19 @@
       selectAccount(r.account);
       $("authDialog").close();
       e.target.reset();
+      $("idLabel").textContent = "学号";
       await sync();
       render();
     } catch(e) {
       $("authError").textContent = e.message;
-    }
+    } finally { submit.disabled = false; }
   };
   $("account").onclick = preview?() => toast("访客模式：练习记录仅保存在本机"): async() => {
     if(!account)return openLogin();
     try {
+      if(syncing) { toast("正在同步，请稍后退出"); return; }
+      await sync();
+      if(state.pending.length&&!confirm("仍有待同步记录。退出后将在此设备下次登录时继续同步，是否退出？"))return;
       await request("/api/logout", {});
       selectAccount(null);
       render();
@@ -803,3 +814,4 @@
     }
   }).catch(() => toast("本地离线模式"));
 })();
+

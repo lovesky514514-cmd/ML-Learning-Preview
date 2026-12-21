@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>机器学习 · 互动学习平台</title>
 <link rel="icon" type="image/png" href="assets/brand-icon.png">
-<link rel="stylesheet" href="styles.css?v=3.2.3">
-<script defer src="catalog.js?v=3.2.3"></script>
-<script defer src="core/science.js?v=3.2.3"></script>
-<script defer src="core/state.js?v=3.2.3"></script>
-<script defer src="core/curriculum.js?v=3.2.3"></script>
-<script defer src="core/quiz-state.js?v=3.2.3"></script>
-<script defer src="core/guide.js?v=3.2.3"></script>
-<script defer src="core/lab-model.js?v=3.2.3"></script>
-<script defer src="hints.js?v=3.2.3"></script>
-<script defer src="exam.js?v=3.2.3"></script>
-<script defer src="lab.js?v=3.2.3"></script>
-<script defer src="quiz.js?v=3.2.3"></script>
-<script defer src="app.js?v=3.2.3"></script>
+<link rel="stylesheet" href="styles.css?v=3.3.0">
+<script defer src="catalog.js?v=3.3.0"></script>
+<script defer src="core/science.js?v=3.3.0"></script>
+<script defer src="core/state.js?v=3.3.0"></script>
+<script defer src="core/curriculum.js?v=3.3.0"></script>
+<script defer src="core/quiz-state.js?v=3.3.0"></script>
+<script defer src="core/guide.js?v=3.3.0"></script>
+<script defer src="core/lab-model.js?v=3.3.0"></script>
+<script defer src="hints.js?v=3.3.0"></script>
+<script defer src="exam.js?v=3.3.0"></script>
+<script defer src="lab.js?v=3.3.0"></script>
+<script defer src="quiz.js?v=3.3.0"></script>
+<script defer src="app.js?v=3.3.0"></script>
 </head>
 <body>
 <div class="layout">
@@ -48,9 +48,13 @@
 </div>
 </div>
 <dialog id="authDialog">
-<form id="loginForm"><h2>登录课程账号</h2><p class="muted">学生使用老师发放的账号与学习码。</p>
-<label>账号<input name="id" required autocomplete="username"></label>
-<label>学习码<input name="code" type="password" required autocomplete="current-password"></label>
+<form id="loginForm"><h2>登录课程账号</h2><p class="muted">课堂测试版 · 选择身份后填写编号和姓名。</p>
+<fieldset class="auth-role"><legend>登录身份</legend>
+<label><input type="radio" name="role" value="student" checked>学生</label>
+<label><input type="radio" name="role" value="teacher">教师</label></fieldset>
+<label><span id="idLabel">学号</span><input name="id" required inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" autocomplete="username"></label>
+<label>姓名<input name="name" required maxlength="40" autocomplete="name"></label>
+<p class="small muted">仅用于测试，不作为正式成绩认证。</p>
 <p id="authError" class="error" role="alert"></p>
 <div class="actions"><button type="button" id="cancelLogin" class="secondary">取消</button><button class="primary" type="submit">登录</button></div></form>
 </dialog>
@@ -58,3 +62,4 @@
 <div id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
+
