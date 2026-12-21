@@ -52,7 +52,7 @@
 <fieldset class="auth-role"><legend>登录身份</legend>
 <label><input type="radio" name="role" value="student" checked>学生</label>
 <label><input type="radio" name="role" value="teacher">教师</label></fieldset>
-<label><span id="idLabel">学号</span><input name="id" required inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" autocomplete="username"></label>
+<label><span id="idLabel">学号</span><input name="id" required inputmode="text" pattern="[A-Za-z0-9]{1,20}" autocapitalize="characters" spellcheck="false" maxlength="20" autocomplete="username"></label>
 <label>姓名<input name="name" required maxlength="40" autocomplete="name"></label>
 <p class="small muted">仅用于测试，不作为正式成绩认证。</p>
 <p id="authError" class="error" role="alert"></p>

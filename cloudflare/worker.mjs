@@ -22,7 +22,7 @@ function roster(env) {
   let list;
   try { list=JSON.parse(env.DEMO_ROSTER); } catch { fail(503,"测试名单尚未配置"); }
   if(!Array.isArray(list)||!list.length||list.length>100||
-    list.some(a=>!a||!["student","teacher"].includes(a.role)||typeof a.id!=="string"||!/^\d{1,20}$/.test(a.id)||typeof a.name!=="string"||!a.name.trim()||a.name.length>40)||
+    list.some(a=>!a||!["student","teacher"].includes(a.role)||typeof a.id!=="string"||!/^[A-Z0-9]{1,20}$/.test(a.id)||typeof a.name!=="string"||!a.name.trim()||a.name.length>40)||
     new Set(list.map(key)).size!==list.length)fail(503,"测试名单配置无效");
   return list;
 }
@@ -55,7 +55,7 @@ async function body(request,url) {
   catch { fail(400,"请求格式错误"); }
 }
 async function login(request,env,list,b,old) {
-  const role=normalized(b.role), id=normalized(b.id), name=normalized(b.name);
+  const role=normalized(b.role), id=normalized(b.id).toUpperCase(), name=normalized(b.name);
   const now=Date.now(), windowStart=Math.floor(now/600000)*600000;
   // 按 Cloudflare 提供的来源地址限制猜测频率；不保存原始 IP。
   const bucket=await hash(request.headers.get("CF-Connecting-IP")||"local");

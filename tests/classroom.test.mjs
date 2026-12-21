@@ -6,7 +6,7 @@ import {execFileSync} from "node:child_process";
 execFileSync(process.execPath,["cloudflare/build.mjs","--api-only"],{cwd:new URL("../",import.meta.url)});
 const {default:worker}=await import("../cloudflare/worker.mjs");
 const catalog=JSON.parse(readFileSync(new URL("../cloudflare/.generated/catalog.json",import.meta.url)));
-const roster=JSON.parse(process.env.ML_TEST_ROSTER||'[{"role":"student","id":"123456","name":"示例学生"},{"role":"teacher","id":"999","name":"示例教师"}]');
+const roster=JSON.parse(process.env.ML_TEST_ROSTER||'[{"role":"student","id":"123456","name":"示例学生"},{"role":"teacher","id":"999","name":"示例教师"},{"role":"student","id":"5678A09","name":"示例同学"}]');
 const student=roster.find(a=>a.role==="student"),teacher=roster.find(a=>a.role==="teacher");
 const question=catalog.courses[0].chapters[0].units[0].questions[0];
 const origin="https://classroom.test";
@@ -84,4 +84,20 @@ test("错误登录尝试频率限制",async()=>{
   const env=environment();
   for(let i=0;i<12;i++)assert.equal((await call(env,"/api/login",{...student,name:"错误"})).status,401);
   assert.equal((await call(env,"/api/login",student)).status,429);
+});
+
+// 字母学号允许输入小写，但服务器统一使用名单中的大写编号。
+test("字母数字学号登录及学生记录隔离",async()=>{
+  const env=environment(), other=roster.find(a=>a.role==="student"&&/[A-Z]/.test(a.id));
+  assert(other,"测试名单需要包含字母学号");
+  const r=await call(env,"/api/login",{...other,id:other.id.toLowerCase()});
+  assert.equal(r.status,200);
+  assert.equal(r.data.account.id,other.id);
+  const o={cookie:r.cookie.split(";")[0],csrf:r.data.account.csrf};
+  const s=await login(env,student),t=await login(env,teacher);
+  assert.equal((await call(env,"/api/attempt",event(),o)).status,200);
+  assert.equal(Object.keys((await call(env,"/api/state",undefined,s)).data.mastery).length,0);
+  const summaries=(await call(env,"/api/teacher/students",undefined,t)).data.students;
+  assert.equal(summaries.find(x=>x.id===other.id).attempts,1);
+  assert.equal(summaries.find(x=>x.id===student.id).attempts,0);
 });
