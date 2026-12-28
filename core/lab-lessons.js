@@ -64,9 +64,18 @@
   };
   const entries = Object.entries(legacy).map(([id,[chapter,title]])=>({id,chapter,title,legacy:true})).concat(Object.entries(scenarios).map(([id,s])=>({id,chapter:s.chapter,title:s.title,topic:s.topic,pages:s.pages})));
   function resolve(id){return entries.find(e=>e.id===id);}
-  function forChapter(ch){return entries.filter(e=>e.chapter===ch);}
+  function forChapter(ch){
+    const order=ch==="03"?["sigmoid","boundary","lift","bce","regularization"]:ch==="06"?["tree","gini","forest","boost"]:null;
+    const list=entries.filter(e=>e.chapter===ch);
+    return order?list.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)):list;
+  }
   function associated(unit){return unit?.lab || links[unit?.id] || null;}
-  const api={legacy,scenarios,entries,resolve,forChapter,associated,sigmoid,gini,softmax,metrics};
+  // 一个课时可关联主实验和补充实验，双向链接使用同一映射。
+  function related(unit){
+    const extra={"ml-03-02":["lift"],"ml-06-03":["forest"]};
+    return [associated(unit),...(extra[unit?.id]||[])].filter(Boolean);
+  }
+  const api={legacy,scenarios,entries,resolve,forChapter,associated,related,sigmoid,gini,softmax,metrics};
   // 原生 SVG 只负责绘图，文本及控制由正常 DOM 提供，手机上可缩放布局。
   function chart(container, config, stage, el){
     container.replaceChildren();
@@ -93,7 +102,7 @@
       const [xmin,xmax,ymin,ymax]=config.bounds, px=x=>58+(x-xmin)/(xmax-xmin)*470,py=y=>236-(y-ymin)/(ymax-ymin)*199;
       for(let i=0;i<=4;i++){const x=xmin+(xmax-xmin)*i/4,y=ymin+(ymax-ymin)*i/4;line(px(x),37,px(x),236);line(58,py(y),528,py(y));label(px(x),255,fmt(x),{"text-anchor":"middle","font-size":11});label(49,py(y)+4,fmt(y),{"text-anchor":"end","font-size":11});}
       line(58,236,528,236,"#9eafb8",2);line(58,37,58,236,"#9eafb8",2);label(58,23,config.axis[1]);label(528,275,config.axis[0],{"text-anchor":"end"});
-      (config.curves||[config.curve]).forEach((c,i)=>draw("polyline",{points:c.map(([x,y])=>px(x)+","+py(y)).join(" "),fill:"none",stroke:i?"#dd9a42":"#278d83","stroke-width":3.5,"stroke-linejoin":"round","stroke-linecap":"round"}));
+      (config.curves||[config.curve]).forEach((c,i)=>draw("polyline",{points:c.map(([x,y])=>px(x)+","+py(y)).join(" "),fill:"none",stroke:i?"#dd9a42":"#278d83",opacity:stage===0?.6:1,class:"deriv-curve","stroke-width":3.5,"stroke-linejoin":"round","stroke-linecap":"round"}));
       const [x,y]=config.point;line(px(x),236,px(x),py(y),"#dba451",2);line(58,py(y),px(x),py(y),"#dba451",2);draw("circle",{cx:px(x),cy:py(y),r:7,fill:"#e6a23d",stroke:"#fff","stroke-width":2});
     }
     container.append(svg);

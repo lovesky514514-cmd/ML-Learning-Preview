@@ -341,8 +341,9 @@
     }
     document.body.classList.add("learn-page");
     $("railToggle").setAttribute("aria-expanded", String(!matchMedia("(max-width:960px)").matches && !preferences.rightCollapsed));
+    const chosen=enabledChapters().some(ch=>ch.id===requestedChapter)?requestedChapter:currentChapter();
     const localUnits = c.chapters.filter(ch => ch.enabled).flatMap(ch => ch.units),
-      next = localUnits.find(u => !completion(u)),
+      next = localUnits.find(u => u.questions[0].chapter===chosen && !completion(u)) || localUnits.find(u => !completion(u)),
       sum = summary(c),
       completed = localUnits.filter(completion).length;
     const grid = el("div", "learning-layout"), feed = el("div", "learning-feed"), rail = el("aside", "learning-rail");
@@ -370,7 +371,6 @@
     const chapterSelector=el("select","chapter-select");
     chapterSelector.setAttribute("aria-label","跳转课程章节");
     for(const ch of enabledChapters()){const opt=el("option","","第 "+Number(ch.id)+" 章 · "+ch.title);opt.value=ch.id;chapterSelector.append(opt);}
-    const chosen=enabledChapters().some(ch=>ch.id===requestedChapter)?requestedChapter:currentChapter();
     rememberChapter(chosen);chapterSelector.value=chosen;
     chapterSelector.onchange=()=>goto("learn/"+chapterSelector.value);
     const jump=el("div","chapter-jump");jump.append(chapterSelector);
@@ -438,11 +438,11 @@
         button("重启模拟内核", () => { x = undefined; restarted = true; output.textContent = "内核已重启"; }, "quiet"), output,
         el("p", "small", "此处演示变量依赖与执行顺序。"));
     }
-    const related=LabLessons.resolve(LabLessons.associated(unit));
-    if(related) {
-      visual.append(el("p","small","第 "+Number(related.chapter)+" 章 · "+related.title),
-        button("打开关联实验 ↗",()=>openExperiment(related.id),"secondary"));
-    }
+    const related=LabLessons.related(unit).map(LabLessons.resolve).filter(Boolean);
+    related.forEach((experiment,i)=>{
+      visual.append(el("p","small","第 "+Number(experiment.chapter)+" 章 · "+experiment.title),
+        button(i===0?"打开关联实验 ↗":"打开 "+experiment.title+" ↗",()=>openExperiment(experiment.id),"secondary"));
+    });
     main.append(begin,
       button("拓展练习 · "+extra.length+" 题", () => start(unit, extra), "secondary lesson-extra"));
     layout.append(main, visual);
@@ -710,7 +710,7 @@
       const tabs=el("div","experiment-nav-tabs");
       list.forEach(e=>{const b=button(e.title,()=>openExperiment(e.id),"tab"+(selected?.id===e.id?" active":""));b.setAttribute("aria-pressed",String(selected?.id===e.id));tabs.append(b);});
       navigation.append(chooser,tabs);
-      const related=enabledChapters().flatMap(ch=>ch.units).filter(u=>LabLessons.associated(u)===selected?.id);
+      const related=enabledChapters().flatMap(ch=>ch.units).filter(u=>LabLessons.related(u).includes(selected?.id));
       if(related.length) {
         const context=el("div","experiment-context");context.append(el("span","small","相关关卡"));
         related.forEach(u=>context.append(button("第 "+Number(u.questions[0].chapter)+" 章 · "+u.title,()=>lesson(u),"quiet")));

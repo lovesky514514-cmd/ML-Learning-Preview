@@ -19,6 +19,8 @@ test("所有新增关卡都有具体实验，15 个推导场景在参数边界�
   assert.equal(Object.keys(Labs.scenarios).length,15);
   for(const u of fresh){const e=Labs.resolve(Labs.associated(u));assert(e,u.id);assert.equal(e.chapter,u.questions[0].chapter);}
   for(const ch of chapters)assert(Labs.forChapter(ch.id).length);
+  assert.equal(Labs.forChapter("03")[0].id,"sigmoid");
+  for(const e of Labs.entries)assert(all.some(u=>Labs.related(u).includes(e.id)),e.id);
   for(const s of Object.values(Labs.scenarios))for(const v of [s.param[1],s.param[2],s.param[4]]){
     const steps=s.steps(v),plot=s.plot(v);assert(steps.length>=3);
     assert(!JSON.stringify({steps,plot}).includes("NaN"));assert(!JSON.stringify({steps,plot}).includes("Infinity"));
