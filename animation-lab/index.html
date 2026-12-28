@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>反向传播 · 机器学习讲解动画</title>
+<link rel="stylesheet" href="./src/player.css">
+</head>
+<body>
+<header class="header"><a class="back" href="../../index.html#lab/04/backprop" aria-label="返回算法实验">← 返回实验</a><span class="brand">机器学习</span><span class="section">第 4 章 · 神经网络</span></header>
+<main class="lesson">
+  <div class="heading"><h1>反向传播</h1><p>从一次错误预测，到两个权重的更新</p></div>
+  <section class="theater" id="theater" aria-label="反向传播动画播放器">
+    <div class="screen" id="stage"><button class="start" id="start" disabled aria-label="播放讲解">▶ <span>播放讲解</span></button><div class="loading" id="loading">正在准备动画…</div></div>
+    <div class="subtitle" id="subtitle">网络猜错了，它怎么知道该改哪里的权重？</div>
+    <div class="controls">
+      <input id="seek" aria-label="播放进度" type="range" min="0" max="118" step=".1" value="0" disabled>
+      <div class="toolbar">
+        <button id="play" class="primary" disabled aria-label="播放或暂停">▶ 播放</button>
+        <button id="restart" disabled aria-label="重新播放">↻ 重播</button>
+        <output id="time" aria-live="off">0:00 / 1:58</output>
+        <div class="spacer"></div>
+        <select id="speed" aria-label="播放速度"><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+        <button id="narrate" aria-pressed="true">旁白：开</button><button id="full" aria-label="全屏播放">⛶ 全屏</button>
+      </div>
+    </div>
+  </section>
+  <nav class="moments" aria-label="动画定位"><button data-time="0">从样本开始</button><button data-time="10">前向计算</button><button data-time="32">损失求导</button><button data-time="43">回传梯度</button><button data-time="70">更新权重</button><button data-time="83">再观察预测</button></nav>
+  <p id="voice-status" role="status" class="voice-status" hidden></p>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

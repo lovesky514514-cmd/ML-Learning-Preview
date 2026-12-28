@@ -27,6 +27,7 @@
 - 学习地图按章节跳转，自动恢复本机上次学习章节；通过关卡可直接进入下一关。
 - 实验按第 1–6 章组织，可从学习关卡直达实验，并返回对应知识点。
 - 15 部原创中文讲解动画：连续绘制曲线、移动样本、计算图回传及公式推导；支持播放、暂停、重播、拖动时间轴、倍速、浏览器中文旁白和参数探索。采用 Canvas 2D / requestAnimationFrame，无额外动画依赖。
+- **新版讲解动画验收样片**：[反向传播](https://lovesky514514-cmd.github.io/ML-Learning-Preview/core/motion-sample/)（Motion Canvas 真正的时间轴动画、MathJax 公式排版与独立手机竖屏布局；原有课程演示暂不替换）。[动画源码](animation-lab/)
 - 教学呈现参考 [StatQuest](https://www.youtube.com/@statquest) 的直观讲解方式，包括[反向传播示例](https://www.youtube.com/watch?v=IN2XmBhILt4)；脚本、示例与绘图为独立实现。
 - [独立机器学习题库（私有）](https://github.com/lovesky514514-cmd/Machine-Learning-Question-Bank) 保存题库及中文个人学习笔记索引。
 
