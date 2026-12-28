@@ -19,14 +19,14 @@
     "ml-02-08": [[0, 6, 3], "训练误差小的模型未必更适合新的、更晚采集的样本。"]
   };
   function core(unit) {
-    return plans[unit.id]?.[0].map(i => unit.questions[i]) || unit.questions;
+    return plans[unit.id]?.[0].map(i => unit.questions[i]) || unit.questions.slice(0, unit.coreCount ?? unit.questions.length);
   }
   function extra(unit) {
     const ids = new Set(core(unit).map(q => q.id));
     return unit.questions.filter(q => !ids.has(q.id));
   }
   function example(unit) {
-    return plans[unit.id]?.[1] || "";
+    return plans[unit.id]?.[1] || unit.example || "";
   }
   // 拓展题仍是原课程中的真实题目，作答记录归属各自题号。
   function transfer(unit, question) {
@@ -36,3 +36,4 @@
   const api = {core, extra, example, transfer};
   if(typeof module !== "undefined")module.exports = api; else root.Curriculum = api;
 })(typeof window === "undefined" ? globalThis : window);
+

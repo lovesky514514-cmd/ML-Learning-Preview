@@ -174,11 +174,29 @@
   const resolved = q => !!state.mastery[q.id]?.correct;
   const completion = u => Curriculum.core(u).every(resolved);
   const course = () => catalog.courses.find(c => c.id ===active);
+  // 章节与实验均具有独立链接，学习位置按账号保存在当前浏览器。
+  const enabledChapters = () => course().chapters.filter(ch => ch.enabled);
+  function currentChapter() {
+    const chapters=enabledChapters();
+    return chapters.find(ch=>ch.id===state.activeChapter)?.id ||
+      chapters.find(ch=>ch.units.some(u=>!completion(u)))?.id || chapters[0]?.id || "01";
+  }
+  function rememberChapter(id) {
+    if(enabledChapters().some(ch=>ch.id===id) && state.activeChapter!==id) {
+      state.activeChapter=id;save();
+    }
+  }
+  function jumpChapter(id) {
+    const node=$("chapter-"+id);
+    if(node)requestAnimationFrame(()=>node.scrollIntoView({block:"start",behavior:"instant"}));
+  }
   function goto(page) {
-    if(location.hash ==="#"+page) {
-      render();
-      window.scrollTo(0, 0);
-    } else location.hash = page;
+    if(page==="learn" && course().enabled)page="learn/"+currentChapter();
+    if(location.hash==="#"+page)render();else location.hash=page;
+  }
+  function openExperiment(id) {
+    const entry=LabLessons.resolve(id);
+    if(entry)goto("lab/"+entry.chapter+"/"+id);
   }
   function head(name, desc) {
     const d = el("div", "page-header"), box = el("div");
@@ -243,11 +261,14 @@
   function chapterTrail(ch, next) {
     const section = el("section", "trail-section "+(ch.id ==="02"?"chapter-two": "chapter-one"));
     section.id = "chapter-"+ch.id;
+    section.dataset.chapter=ch.id;
     const count = ch.units.filter(completion).length, header = el("div", "trail-banner"), title = el("div");
     title.append(el("div", "trail-chapter", "第 "+Number(ch.id)+" 章"), el("h2", "", ch.title));
     header.append(title);
     const chapterProgress = el("div", "chapter-progress");
     chapterProgress.append(el("strong", "", count+"/"+ch.units.length), el("span", "", "关卡完成"));
+    const labLink=button("关联实验",()=>goto("lab/"+ch.id),"chapter-lab-link");
+    if(LabLessons.forChapter(ch.id).length)header.append(labLink);
     header.append(chapterProgress);
     section.append(header);
     const map = el("div", "trail-map");
@@ -302,7 +323,7 @@
     }
   }
   // 学习地图和右侧概览共用当前课程的进度。
-  function learn() {
+  function learn(requestedChapter) {
     const c = course();
     if(!c.enabled) {
       head(c.title);
@@ -346,7 +367,15 @@
     rail.append(mini);
     const feedHeader = el("div", "feed-heading");
     feedHeader.append(el("h1", "", "学习地图"), el("span", "feed-count", completed+" / "+localUnits.length+" 关"));
-    feed.append(feedHeader);
+    const chapterSelector=el("select","chapter-select");
+    chapterSelector.setAttribute("aria-label","跳转课程章节");
+    for(const ch of enabledChapters()){const opt=el("option","","第 "+Number(ch.id)+" 章 · "+ch.title);opt.value=ch.id;chapterSelector.append(opt);}
+    const chosen=enabledChapters().some(ch=>ch.id===requestedChapter)?requestedChapter:currentChapter();
+    rememberChapter(chosen);chapterSelector.value=chosen;
+    chapterSelector.onchange=()=>goto("learn/"+chapterSelector.value);
+    const jump=el("div","chapter-jump");jump.append(chapterSelector);
+    if(next){const target=next.questions[0].chapter;jump.append(button("继续第 "+Number(target)+" 章",()=>{rememberChapter(target);lesson(next);},"primary"));}
+    feed.append(feedHeader,jump);
     for(const ch of c.chapters.filter(ch => ch.enabled))feed.append(chapterTrail(ch, next));
     const upcoming = el("details", "upcoming-courses"), upcomingHead = el("summary", "", "后续课程章节");
     upcoming.append(upcomingHead);
@@ -376,9 +405,13 @@
     railBody.append(experiment);
     grid.append(feed, rail);
     screen.append(grid);
+    if(chosen!=="01" || requestedChapter)jumpChapter(chosen);
   }
   // 先建立概念和例子，再开始短练习；实验入口直接打开相关实验。
   function lesson(unit) {
+    const chapter=unit.questions[0].chapter;
+    rememberChapter(chapter);
+    history.replaceState(null,"","#learn/"+chapter);
     cleanup();
     closeRail();
     document.body.classList.remove("learn-page");
@@ -405,8 +438,11 @@
         button("重启模拟内核", () => { x = undefined; restarted = true; output.textContent = "内核已重启"; }, "quiet"), output,
         el("p", "small", "此处演示变量依赖与执行顺序。"));
     }
-    const labs = {"ml-02-01":"fit","ml-02-02":"fit","ml-02-03":"surface","ml-02-04":"train","ml-02-05":"train","ml-02-06":"plane","ml-01-06":"projection","ml-02-07":"projection"};
-    if(labs[unit.id])visual.append(button("打开关联实验 ↗", () => { sessionStorage.setItem("ml-lab-open", labs[unit.id]); goto("lab"); }, "secondary"));
+    const related=LabLessons.resolve(LabLessons.associated(unit));
+    if(related) {
+      visual.append(el("p","small","第 "+Number(related.chapter)+" 章 · "+related.title),
+        button("打开关联实验 ↗",()=>openExperiment(related.id),"secondary"));
+    }
     main.append(begin,
       button("拓展练习 · "+extra.length+" 题", () => start(unit, extra), "secondary lesson-extra"));
     layout.append(main, visual);
@@ -414,6 +450,7 @@
   }
   // 以关卡或题目集合为草稿标识，退出后可恢复未完成练习。
   function start(unit, subset) {
+    if(byUnit.has(unit.id))rememberChapter(unit.questions[0].chapter);
     cleanup();
     closeRail();
     document.body.classList.remove("learn-page");
@@ -458,7 +495,11 @@
         if(assisted)c.append(el("p", "muted", assisted+" 道使用提示或查看答案"));
         if(!subset && !passed)c.append(el("p", "", "核心题全部答对即可通过，未答对的题可以继续订正。"),
           button("继续订正", () => start(unit), "primary wide"));
-        if(passed)c.append(button("拓展练习 · "+Curriculum.extra(unit).length+" 题", () => start(unit, Curriculum.extra(unit)), "secondary wide"));
+        if(passed){
+          const all=enabledChapters().flatMap(ch=>ch.units), following=all[all.indexOf(unit)+1];
+          if(following)c.append(button("下一关 · "+following.title,()=>lesson(following),"primary wide"));
+          c.append(button("拓展练习 · "+Curriculum.extra(unit).length+" 题", () => start(unit, Curriculum.extra(unit)), "secondary wide"));
+        }
         c.append(button("返回学习路径", () => goto("learn"), "primary wide"), button("查看错题本", () => goto("practice"), "secondary wide"));
         screen.append(c);
       }
@@ -650,13 +691,41 @@
     $("shade").hidden = true;
     updateCourseUI();
     $("menu").setAttribute("aria-expanded", String(!preferences.collapsed));
-    const page = location.hash.slice(1) || "learn";
+    const [page="learn",chapter,experiment]=location.hash.slice(1).split("/").filter(Boolean);
+    if(page!=="learn")window.scrollTo(0,0);
     const item = navItems.find(i => i[0] ===page);
     nav.querySelectorAll("a").forEach(a => a.classList.toggle("active", a.hash ==="#"+page));
     $("breadcrumb").textContent = item?.[1] || "学习路径";
     if(page ==="practice")practice(); else if(page ==="profile")profile(); else if(page ==="settings")settings(); else if(page ==="exam")Exam.mount(screen, {el, button, card, request, account, preview, openLogin, toast}); else if(page ==="lab") {
+      const requested=LabLessons.resolve(experiment), selectedChapter=requested?.chapter ||
+        (enabledChapters().some(ch=>ch.id===chapter)?chapter:currentChapter());
+      const list=LabLessons.forChapter(selectedChapter);
+      const selected=requested || list[0];
+      const navigation=el("section","experiment-nav");
+      const chooser=el("div","experiment-nav-head"), select=el("select","chapter-select");
+      select.setAttribute("aria-label","实验所属章节");
+      for(const ch of enabledChapters()){const o=el("option","","第 "+Number(ch.id)+" 章 · "+ch.title);o.value=ch.id;select.append(o);}
+      select.value=selectedChapter;select.onchange=()=>goto("lab/"+select.value);
+      chooser.append(select,button("返回本章学习",()=>goto("learn/"+selectedChapter),"secondary"));
+      const tabs=el("div","experiment-nav-tabs");
+      list.forEach(e=>{const b=button(e.title,()=>openExperiment(e.id),"tab"+(selected?.id===e.id?" active":""));b.setAttribute("aria-pressed",String(selected?.id===e.id));tabs.append(b);});
+      navigation.append(chooser,tabs);
+      const related=enabledChapters().flatMap(ch=>ch.units).filter(u=>LabLessons.associated(u)===selected?.id);
+      if(related.length) {
+        const context=el("div","experiment-context");context.append(el("span","small","相关关卡"));
+        related.forEach(u=>context.append(button("第 "+Number(u.questions[0].chapter)+" 章 · "+u.title,()=>lesson(u),"quiet")));
+        navigation.append(context);
+      }
+      screen.append(navigation);
+      if(!selected){head("本章暂无实验");return;}
+      if(!selected.legacy){
+        labCleanup=LabLessons.mount(screen,selected.id,{el,button,motion:preferences.motion});
+        return;
+      }
       labCleanup = Lab.mount(screen, {
         el,
+        initialView:selected.id,
+        hideTabs:true,
         button,
         card,
         panelPreference: () => preferences.labCollapsed,
@@ -665,7 +734,7 @@
           applyPreferences();
         }
       });
-    } else learn();
+    } else learn(chapter);
   }
   function openLogin() {
     if(!apiEnabled) {
@@ -794,10 +863,7 @@
     a.append(icon(path), el("span", "", label));
     nav.append(a);
   });
-  window.addEventListener("hashchange", () => {
-    render();
-    window.scrollTo(0, 0);
-  });
+  window.addEventListener("hashchange", render);
   window.addEventListener("online", sync);
   // 访客不上传记录；登录后仅同步当前账号自己的队列。
   refreshStatus();

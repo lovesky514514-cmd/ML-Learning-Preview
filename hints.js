@@ -165,8 +165,10 @@
     ]
   };
   window.QuestionHints = (q, unit) => {
+    if(Array.isArray(q.hints) && q.hints.length === 3)return q.hints;
     const i = Number(q.id.split("-").at(-1))-1;
     const pair = (groups[q.unit]?.[i] || "先确定题目要求的量。|回忆本关的定义，再逐项检验。").split("|");
     return ["知识范围："+(unit.topic || unit.title), ...pair];
   };
 })();
+

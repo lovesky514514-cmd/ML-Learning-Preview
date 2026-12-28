@@ -6,7 +6,7 @@
   const three = id => ["surface", "plane", "lift"].includes(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   // 实验页面统一管理模型、场景、引导和侧栏的生命周期。
-  function mount(container, {el, button, card, panelPreference = () => false, savePanelPreference = () => {}}) {
+  function mount(container, {el, button, card, panelPreference = () => false, savePanelPreference = () => {}, initialView, hideTabs=false}) {
     let view = "fit",
       mode = "free",
       understood = false,
@@ -92,6 +92,7 @@
     panelBody.append(controlCard, knowledgeCard);
     side.append(panelHead, panelTabs, panelBody, mini);
     grid.append(chartCard);
+    if(hideTabs)tabs.hidden=true;
     container.append(tabs, modeBar, grid, shade, side);
     shade.hidden = true;
     shade.onclick = () => {
@@ -1100,7 +1101,7 @@
     }
     const requested = sessionStorage.getItem("ml-lab-open");
     sessionStorage.removeItem("ml-lab-open");
-    switchView(names[requested]?requested:"fit");
+    switchView(names[initialView]?initialView:names[requested]?requested:"fit");
     return () => {
       disposed = true;
       token++;
@@ -1116,3 +1117,4 @@
   }
   window.Lab = {mount};
 })();
+

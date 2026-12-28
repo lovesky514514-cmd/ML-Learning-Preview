@@ -3886,3 +3886,76 @@ dialog input,textarea {
 .auth-role label:has(input:checked){background:#e4f3ed;border-color:#38816d;color:#24614f}
 .auth-role input[type=radio]{width:18px;height:18px;margin:0;accent-color:#27816d}
 #authDialog{max-width:min(420px,calc(100vw - 32px))}
+
+/* 章节导航与推导实验：统一链接、明确归属，避免在小屏上并排挤压。 */
+.chapter-jump{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px;position:sticky;top:76px;z-index:12;background:var(--page,#f8f9f5);padding:10px 0}
+.chapter-select{min-width:0;max-width:100%;flex:1;padding:10px 12px;border:1px solid #c9d7dc;border-radius:10px;background:white;color:#223b4b;font:inherit;font-weight:650}
+.trail-section{scroll-margin-top:148px}
+.trail-banner .chapter-lab-link{margin-left:auto;margin-right:8px;min-width:max-content;background:#ffffff28;border:1px solid #ffffff80;color:white;border-radius:9px;padding:9px 12px;font-weight:700;box-shadow:none}
+.trail-banner .chapter-lab-link:hover{background:#ffffff3e}
+.trail-section[data-chapter="03"]{--chapter-accent:#b66b42}
+.trail-section[data-chapter="04"]{--chapter-accent:#695f9b}
+.trail-section[data-chapter="05"]{--chapter-accent:#3678a2}
+.trail-section[data-chapter="06"]{--chapter-accent:#708945}
+.trail-section[data-chapter="03"] .trail-banner{background:#a96236;box-shadow:0 5px 0 #884c2b}
+.trail-section[data-chapter="04"] .trail-banner{background:#65518d;box-shadow:0 5px 0 #4d3c70}
+.trail-section[data-chapter="05"] .trail-banner{background:#34779d;box-shadow:0 5px 0 #285b7b}
+.trail-section[data-chapter="06"] .trail-banner{background:#668443;box-shadow:0 5px 0 #506735}
+.experiment-nav{margin-bottom:16px;display:grid;gap:10px;border-bottom:1px solid #dce5e6;padding-bottom:12px}
+.experiment-nav-head{display:flex;gap:10px;align-items:center}
+.experiment-nav-head .chapter-select{flex:0 1 470px}
+.experiment-nav-tabs{display:flex;gap:7px;flex-wrap:wrap}
+.experiment-nav-tabs .tab{padding:9px 13px;background:#fff;border:1px solid #d6e0e2;border-radius:9px;color:#34495c;font-weight:700;min-height:40px}
+.experiment-nav-tabs .tab.active{background:#e3f0ec;border-color:#87c1b4;color:#136c64;box-shadow:0 3px 0 #b3d6ce}
+.experiment-context{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.experiment-context .quiet{font-size:12px;padding:5px 8px;min-height:30px}
+.lab-tabs[hidden]{display:none!important}
+.deriv-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,310px);gap:16px;align-items:start}
+.deriv-main,.deriv-panel{background:#fff;border:1px solid #dce5e6;border-radius:15px;padding:20px;min-width:0}
+.deriv-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:12px}
+.deriv-title h2{font-size:22px;margin:0}
+.deriv-diagram{display:grid;place-items:center;background:#f4f8f8;border-radius:12px;min-height:160px;padding:8px}
+.deriv-diagram svg{width:100%;max-height:340px;display:block}
+.deriv-steps{list-style:none;margin:14px 0;padding:0;display:grid;gap:6px}
+.deriv-step{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;border:1px solid transparent;border-radius:10px;min-height:52px}
+.deriv-step.current{background:#e7f4ef;border-color:#9acfbf}
+.deriv-step.done{background:#f5f7f7}
+.deriv-step.pending{color:#76868e}
+.deriv-step-index{border-radius:50%;width:32px;height:32px;padding:0;background:#fff;border:1px solid #c5d8d8;color:#385a68;font-weight:700;font-size:14px;box-shadow:none}
+.deriv-step.current .deriv-step-index{background:#14877b;color:white;border-color:#14877b}
+.deriv-step.current .deriv-formula{animation:derive-reveal .3s ease-out}
+.deriv-formula{font-family:system-ui,sans-serif;color:#426075;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+.deriv-step-body{min-width:0}
+.deriv-result{font-size:17px;color:#126e65;overflow-wrap:anywhere;max-width:200px;text-align:right}
+.deriv-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #e1e7e8;padding-top:13px}
+.deriv-count{font-variant-numeric:tabular-nums;color:#607781;font-size:13px;margin-right:auto}
+.deriv-controls .primary{min-width:110px}
+.deriv-aside{display:grid;gap:12px;position:sticky;top:90px}
+.deriv-panel h3{margin:0 0 15px;font-size:16px}
+.deriv-panel .secondary{width:100%;margin-top:10px}
+.deriv-param-head{display:flex;justify-content:space-between;gap:10px;font-size:14px;align-items:center}
+.deriv-range{width:100%;margin:12px 0;accent-color:#168b80}
+.deriv-detail{background:#f1f6f4;padding:12px;border-radius:10px}
+.deriv-detail p{margin:8px 0}
+.deriv-detail .deriv-result{display:block;text-align:left}
+.deriv-legend{margin:4px;text-align:center}
+@keyframes derive-reveal{from{opacity:.25;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.deriv-step.current .deriv-formula{animation:none}}
+.no-motion .deriv-step.current .deriv-formula{animation:none}
+@media(max-width:850px){
+ .deriv-layout{grid-template-columns:1fr;gap:12px}.deriv-main,.deriv-panel{padding:12px}.deriv-aside{position:static;grid-template-columns:1fr 1fr}
+ .deriv-title h2{font-size:19px}.deriv-step{gap:6px;padding:7px;grid-template-columns:30px minmax(0,1fr) auto}.deriv-result{font-size:14px;max-width:130px}
+ .chapter-jump{top:62px}.trail-section{scroll-margin-top:135px}
+}
+@media(max-width:540px){
+ .chapter-jump{position:static}.chapter-jump .primary{width:100%}.trail-section{scroll-margin-top:70px}
+ .trail-banner .chapter-lab-link{font-size:11px;padding:7px 6px;margin-right:4px}.experiment-nav-head{flex-wrap:wrap}.experiment-nav-head .chapter-select{flex:1 1 100%}
+ .experiment-nav-tabs .tab{font-size:12px;min-height:34px;padding:7px 9px}.deriv-aside{grid-template-columns:1fr}.deriv-controls .primary{min-width:80px}
+ .deriv-diagram{padding:3px}.deriv-step{grid-template-columns:28px minmax(0,1fr)}.deriv-step .deriv-result{grid-column:2;text-align:left;max-width:100%}
+ .deriv-step-index{width:27px;height:27px}.deriv-formula{font-size:13px}.deriv-step-body strong{font-size:14px}
+}
+.trail-section[data-chapter="03"]{--chapter:#a96236;--chapter-deep:#884c2b;--trail:#e7cbb6}
+.trail-section[data-chapter="04"]{--chapter:#65518d;--chapter-deep:#4d3c70;--trail:#d5cde7}
+.trail-section[data-chapter="05"]{--chapter:#34779d;--chapter-deep:#285b7b;--trail:#c6dce8}
+.trail-section[data-chapter="06"]{--chapter:#668443;--chapter-deep:#506735;--trail:#d5e0be}
+@media(max-width:540px){.trail-banner{flex-wrap:wrap;gap:8px}.trail-banner>div:first-child{flex:1 0 100%}.trail-banner .chapter-lab-link{margin-left:0}.trail-banner .chapter-progress{margin-left:auto}}
