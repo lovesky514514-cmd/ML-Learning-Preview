@@ -3959,3 +3959,17 @@ dialog input,textarea {
 .trail-section[data-chapter="05"]{--chapter:#34779d;--chapter-deep:#285b7b;--trail:#c6dce8}
 .trail-section[data-chapter="06"]{--chapter:#668443;--chapter-deep:#506735;--trail:#d5e0be}
 @media(max-width:540px){.trail-banner{flex-wrap:wrap;gap:8px}.trail-banner>div:first-child{flex:1 0 100%}.trail-banner .chapter-lab-link{margin-left:0}.trail-banner .chapter-progress{margin-left:auto}}
+/* 反向传播路径使用方向箭头和节点高亮区分前向计算与梯度回传。 */
+.deriv-flow{margin-top:12px;padding:12px;border-radius:10px;background:#f3f6fb}
+.deriv-flow-caption{display:block;color:#4e6791;font-size:12px;font-weight:700;margin-bottom:6px}
+.deriv-flow-nodes{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.deriv-flow-node{background:white;border:1px solid #dce4ee;border-radius:9px;padding:8px;text-align:center;min-width:0}
+.deriv-flow-node small,.deriv-flow-node b{display:block;overflow-wrap:anywhere}
+.deriv-flow-node small{color:#647785;font-size:11px}
+.deriv-flow-node b{font-size:17px;color:#354d70}
+.deriv-flow-node.active{border-color:#78aa9e;background:#e4f3ec;animation:derive-reveal .3s ease-out}
+.deriv-flow-arrow{color:#59759c;font-weight:700;font-size:20px}
+.deriv-source{display:block;margin-top:12px;font-size:13px;color:#3d6798;line-height:1.5}
+.no-motion .deriv-flow-node.active{animation:none}
+@media(prefers-reduced-motion:reduce){.deriv-flow-node.active{animation:none}}
+@media(max-width:540px){.deriv-flow{padding:8px}.deriv-flow-nodes{gap:4px}.deriv-flow-node{padding:5px}.deriv-flow-node b{font-size:14px}}

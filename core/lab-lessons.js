@@ -113,11 +113,14 @@
     let value=s.param[4],stage=0,timer=null,disposed=false;
     const layout=el("div","deriv-layout"),main=el("section","deriv-main"),aside=el("aside","deriv-aside");
     const heading=el("div","deriv-title");heading.append(el("h2","",s.title),el("span","small",s.topic+" · PPT "+s.pages+" 页"));main.append(heading);
-    const diagram=el("div","deriv-diagram"),steps=el("ol","deriv-steps"), controls=el("div","deriv-controls"), count=el("span","deriv-count");
+    const diagram=el("div","deriv-diagram"),flow=el("div","deriv-flow"),steps=el("ol","deriv-steps"), controls=el("div","deriv-controls"), count=el("span","deriv-count");
     const prev=button("上一步",()=>{stop();stage=Math.max(0,stage-1);render();},"secondary");
     const next=button("下一步",()=>{stop();stage=Math.min(s.steps(value).length-1,stage+1);render();},"primary");
     const play=button("自动演示",()=>{if(timer){stop();render();return;}stage=0;render();timer=setInterval(()=>{if(disposed){stop();return;}stage++;if(stage>=s.steps(value).length-1){stage=s.steps(value).length-1;stop();}render();},motion?1800:2300);render();},"secondary");
-    controls.append(prev,count,play,next);main.append(diagram,steps,controls);
+    controls.append(prev,count,play,next);
+    main.append(diagram);
+    if(id==="backprop")main.append(flow);
+    main.append(steps,controls);
     const param=el("section","deriv-panel"),head=el("div","deriv-param-head"),reading=el("strong","",fmt(value)),range=el("input","deriv-range");
     range.type="range";range.min=s.param[1];range.max=s.param[2];range.step=s.param[3];range.value=value;range.setAttribute("aria-label",s.param[0]);
     range.oninput=()=>{stop();value=Number(range.value);render();};
@@ -125,12 +128,29 @@
     param.append(el("h3","","操作参数"),head,range,button("恢复初始参数",()=>{stop();value=s.param[4];range.value=value;stage=0;render();},"secondary"));
     const note=el("section","deriv-panel deriv-note");note.append(el("h3","","本步知识点"));
     const detail=el("div","deriv-detail");note.append(detail);
+    if(id==="backprop"){
+      const source=el("a","deriv-source","教师参考视频 · 反向传播 ↗");
+      source.href="https://www.youtube.com/watch?v=IN2XmBhILt4";source.target="_blank";source.rel="noopener noreferrer";note.append(source);
+    }
     aside.append(param,note);layout.append(main,aside);container.append(layout);
     function stop(){clearInterval(timer);timer=null;}
     function render(){
       const rows=s.steps(value);stage=clamp(stage,0,rows.length-1);reading.textContent=fmt(value);count.textContent=(stage+1)+" / "+rows.length;prev.disabled=stage===0;next.disabled=stage===rows.length-1;play.textContent=timer?"暂停":"自动演示";
       steps.replaceChildren();rows.forEach(([label,formula,result],i)=>{const li=el("li","deriv-step "+(i===stage?"current":i<stage?"done":"pending"));const b=button(String(i+1),()=>{stop();stage=i;render();},"deriv-step-index");b.setAttribute("aria-label","跳至步骤 "+(i+1));li.append(b,el("div","deriv-step-body"));li.lastChild.append(el("strong","",label),el("div","deriv-formula",i<=stage?formula:"尚未展开"));if(i<=stage)li.append(el("b","deriv-result",result));steps.append(li);});
-      detail.replaceChildren(el("strong","",rows[stage][0]),el("p","deriv-formula",rows[stage][1]),el("b","deriv-result",rows[stage][2]));chart(diagram,s.plot(value),stage,el);
+      detail.replaceChildren(el("strong","",rows[stage][0]),el("p","deriv-formula",rows[stage][1]),el("b","deriv-result",rows[stage][2]));
+      if(id==="backprop"){
+        // 前向计算从左向右，反传局部导数从右向左；当前计算节点保持高亮。
+        const active=stage===0?1:stage===1?2:stage===2?1:0;
+        flow.replaceChildren();
+        flow.append(el("span","deriv-flow-caption",stage<2?"前向计算 →":"← 梯度回传"));
+        const nodes=el("div","deriv-flow-nodes");
+        [["权重 w",fmt(value)],["预测 ŷ",fmt(2*value)],["损失 L",fmt((2*value-5)**2/2)]].forEach(([label,num],i)=>{
+          if(i)nodes.append(el("span","deriv-flow-arrow",stage<2?"→":"←"));
+          const node=el("div","deriv-flow-node"+(active===i?" active":""));
+          node.append(el("small","",label),el("b","",num));nodes.append(node);
+        });flow.append(nodes);
+      }
+      chart(diagram,s.plot(value),stage,el);
     }
     render();return ()=>{disposed=true;stop();};
   }
