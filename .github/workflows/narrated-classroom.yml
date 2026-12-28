@@ -1,0 +1,58 @@
+name: Build narrated classroom
+on:
+  push:
+    branches: [release/narrated-classroom]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate classroom
+        run: node --test tests/*.test.*
+      - name: Prepare local speech engine
+        run: |
+          python -m pip install sherpa-onnx==1.13.3 soundfile numpy
+          curl --fail --location --retry 3 -o /tmp/melo.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-melo-tts-zh_en.tar.bz2
+          tar -xf /tmp/melo.tar.bz2 -C /tmp
+          ffmpeg -version
+      - name: Generate and verify the Mandarin audio track
+        run: python animation-lab/scripts/build-narration.py /tmp/vits-melo-tts-zh_en
+      - name: Build animation
+        working-directory: animation-lab
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm test
+          npm run build
+      - name: Prepare static deployment
+        run: |
+          rm -rf core/motion-sample
+          mkdir -p core/motion-sample
+          cp -a animation-lab/dist/. core/motion-sample/
+          test -s core/motion-sample/audio/narration.mp3
+          node cloudflare/build.mjs
+      - name: Browser regression
+        run: |
+          cd animation-lab
+          npm install --no-save --package-lock=false playwright
+          npx playwright install chromium
+          cd ..
+          python -m http.server 8080 --bind 127.0.0.1 >/tmp/learning-http.log 2>&1 &
+          node animation-lab/tests/browser.mjs
+      - name: Commit verified assets to the release branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A core/motion-sample
+          git diff --cached --quiet || git commit -m "Build verified Mandarin narration and player"
+          git push origin HEAD:release/narrated-classroom

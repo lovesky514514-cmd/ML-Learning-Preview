@@ -14,3 +14,10 @@
 /* 手机竖屏使用独立纵向场景；横屏沿用原始舞台。 */
 body[data-portrait=true] .screen{aspect-ratio:720/1000} body[data-portrait=true] .theater:fullscreen .screen{aspect-ratio:auto}
 @media(min-width:641px){.theater{width:min(100%,calc(max(300px,100dvh - 330px)*16/9))}}
+
+/* 课程内嵌播放器使用独立高度，由父页面根据内容自适应。 */
+body[data-embedded=true]{background:transparent}
+body[data-embedded=true] .header,body[data-embedded=true] .heading{display:none}
+body[data-embedded=true] .lesson{padding:6px 0 10px}
+body[data-embedded=true] .theater{width:100%;max-width:1050px}
+body[data-embedded=true] .theater:fullscreen{max-width:none}

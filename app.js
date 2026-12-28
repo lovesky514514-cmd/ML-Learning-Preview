@@ -77,7 +77,7 @@
   }
   function refreshStatus() {
     $("mode").textContent = account?account.role ==="teacher"?"教师账号": account.name+" · 学生": "访客学习";
-    $("account").textContent = preview?"访客体验": account?"退出 "+account.name: "登录";
+    $("account").textContent = preview?"进入课堂": account?"退出 "+account.name: "登录";
     $("sync").textContent = state.pending.length?state.pending.length+" 条待同步": account?"同步记录": "本机记录";
   }
   // 同源请求携带 CSRF 凭据；失败由调用方处理，不吞掉服务端错误。
@@ -674,6 +674,42 @@
     if(!preview)status.append(button(account?"退出登录": "课堂登录", () => $("account").click(), "secondary"));
     screen.append(box, data, status);
   }
+  // 已验收的讲解和参数实验分别挂载，切换时释放播放器及监听器。
+  function mountBackprop(container){
+    const controls=el("div","experiment-nav-tabs"), content=el("section","backprop-view");
+    const animation=button("讲解动画",()=>show("animation"),"tab active"),
+      parameters=button("参数实验",()=>show("parameters"),"tab");
+    const full=el("a","quiet","独立播放器");
+    full.href="core/motion-sample/index.html";
+    controls.append(animation,parameters,full);container.append(controls,content);
+    let dispose=null;
+    function show(mode){
+      if(dispose)dispose();
+      content.replaceChildren();
+      for(const [b,id] of [[animation,"animation"],[parameters,"parameters"]]){
+        b.classList.toggle("active",id===mode);b.setAttribute("aria-pressed",String(id===mode));
+      }
+      if(mode==="parameters"){
+        dispose=LabLessons.mount(content,"backprop",{el,button,motion:preferences.motion});
+        return;
+      }
+      const frame=el("iframe","backprop-frame");
+      frame.title="反向传播中文讲解动画";
+      frame.src="core/motion-sample/index.html?embed=1";
+      frame.allow="autoplay; fullscreen";frame.allowFullscreen=true;
+      frame.style.cssText="display:block;width:100%;height:740px;border:0;border-radius:14px;";
+      const resize=e=>{
+        if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=="ml-lesson-height")return;
+        const height=Number(e.data.height);
+        if(Number.isFinite(height)&&height>=220&&height<=2200)frame.style.height=Math.ceil(height)+"px";
+      };
+      window.addEventListener("message",resize);
+      content.append(frame);
+      dispose=()=>{window.removeEventListener("message",resize);frame.remove();};
+    }
+    show("animation");
+    return ()=>{if(dispose)dispose();controls.remove();content.remove();};
+  }
   // 切换路由前释放实验计时器、监听器及三维资源。
   function cleanup() {
     if(labCleanup) {
@@ -718,6 +754,10 @@
       }
       screen.append(navigation);
       if(!selected){head("本章暂无实验");return;}
+      if(selected.id==="backprop"){
+        labCleanup=mountBackprop(screen);
+        return;
+      }
       if(!selected.legacy){
         labCleanup=LabLessons.mount(screen,selected.id,{el,button,motion:preferences.motion});
         return;
@@ -738,7 +778,7 @@
   }
   function openLogin() {
     if(!apiEnabled) {
-      toast("公开体验仅保存本机练习记录");
+      location.href="https://ml-learning-classroom-demo.lovesky514514.workers.dev/"+location.hash;
       return;
     }
     $("authError").textContent = "";
@@ -771,7 +811,7 @@
       $("authError").textContent = e.message;
     } finally { submit.disabled = false; }
   };
-  $("account").onclick = preview?() => toast("访客模式：练习记录仅保存在本机"): async() => {
+  $("account").onclick = preview?() => {location.href="https://ml-learning-classroom-demo.lovesky514514.workers.dev/"+location.hash;}: async() => {
     if(!account)return openLogin();
     try {
       if(syncing) { toast("正在同步，请稍后退出"); return; }

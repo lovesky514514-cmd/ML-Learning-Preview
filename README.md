@@ -2,17 +2,18 @@
 
 <h1 align="center">机器学习｜互动教学平台</h1>
 
-<p align="center">V3.5.2 Beta · 中文机器学习课程与可视化实验</p>
+<p align="center">V3.6.0 Beta · 中文机器学习课程与可视化实验</p>
 
 <p align="center">
-  <a href="https://lovesky514514-cmd.github.io/ML-Learning-Preview/">在线体验</a> ·
+  <a href="https://ml-learning-classroom-demo.lovesky514514.workers.dev/">统一课堂</a> ·
+  <a href="https://lovesky514514-cmd.github.io/ML-Learning-Preview/?preview=1">离线访客体验</a> ·
   <a href="https://lovesky514514-cmd.github.io/ML-Learning-Preview/#lab">算法实验室</a> ·
   <a href="docs/VALIDATION_3.1.4.md">代码审查与验证记录</a>
 </p>
 
 面向大学零基础学生的交互式机器学习教学平台。将理论学习、分段练习、错题复习和科学计算实验组织为一条学习路径，无需安装额外软件即可在浏览器体验。
 
-本仓库提供 GitHub Pages 访客体验及 Cloudflare Workers + D1 课堂测试版。真实账号名单通过 Worker Secret 配置，不随源码发布。正式考核题库及课程原始实验包不公开。
+GitHub Pages 默认跳转到 Cloudflare Workers + D1 统一课堂，学生与教师共用同一入口，账号数据在同源服务器管理。原 GitHub Pages 本机学习记录可通过显式访客体验访问，不会跨域自动迁移。真实账号名单通过 Worker Secret 配置，不随源码发布。正式考核题库及课程原始实验包不公开。
 
 ## 课程与功能
 
@@ -27,7 +28,7 @@
 - 学习地图按章节跳转，自动恢复本机上次学习章节；通过关卡可直接进入下一关。
 - 实验按第 1–6 章组织，可从学习关卡直达实验，并返回对应知识点。
 - 15 部原创中文讲解动画：连续绘制曲线、移动样本、计算图回传及公式推导；支持播放、暂停、重播、拖动时间轴、倍速、浏览器中文旁白和参数探索。采用 Canvas 2D / requestAnimationFrame，无额外动画依赖。
-- **新版讲解动画验收样片**：[反向传播](https://lovesky514514-cmd.github.io/ML-Learning-Preview/core/motion-sample/)（Motion Canvas 真正的时间轴动画、MathJax 公式排版与独立手机竖屏布局；原有课程演示暂不替换）。[动画源码](animation-lab/)
+- **新版反向传播讲解**：[第 4 章反向传播](https://ml-learning-classroom-demo.lovesky514514.workers.dev/#lab/04/backprop)（Motion Canvas、MathJax、独立竖屏布局及固定普通话音轨）；参数实验保留。[动画源码](animation-lab/)
 - 教学呈现参考 [StatQuest](https://www.youtube.com/@statquest) 的直观讲解方式，包括[反向传播示例](https://www.youtube.com/watch?v=IN2XmBhILt4)；脚本、示例与绘图为独立实现。
 - [独立机器学习题库（私有）](https://github.com/lovesky514514-cmd/Machine-Learning-Question-Bank) 保存题库及中文个人学习笔记索引。
 

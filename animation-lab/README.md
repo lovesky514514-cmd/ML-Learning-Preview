@@ -1,25 +1,18 @@
-# 反向传播讲解样片
+# 反向传播讲解
 
-用 Motion Canvas 3.17.2 的场景树、信号、时间轴与 MathJax 排版实现的原创中文动画。1 分 58 秒，桌面横屏与手机竖屏分别编排计算图，支持进度拖动、播放、暂停、倍速、重播与全屏。旁白由浏览器中文语音提供，无语音时仍可阅读同步字幕。
+Motion Canvas 3.17.2 场景树、信号、时间轴与 MathJax 公式；桌面横屏及手机竖屏独立布局。固定普通话音轨随同动画发布，无需设备预装中文语音，也不需要运行时调用在线语音服务。
 
-## 本地运行
+脚本与动画使用相同的十段时间轴，音频生成及校验在 GitHub Actions 中运行。源码中不包含模型权重、真实账号或云端凭据。
+
+## 本地开发
 
 ```bash
 npm ci
-npm run dev
 npm run check
 npm test
-npm run build
+npm run dev
 ```
 
-部署产物在 `dist/`；平台的公开静态副本在 `core/motion-sample/`。原有实验保持不变。
+本地如需旁白，将已发布的 `../core/motion-sample/audio/narration.mp3` 复制至 `public/audio/`。完整构建流程见 `.github/workflows/narrated-classroom.yml`。模型来源见 `public/audio/README.md`。
 
-## 文件
-
-- `src/model.ts`：样本、ReLU、半平方损失与梯度。
-- `src/lesson.tsx`：桌面横屏动画。
-- `src/portrait.tsx`：手机竖屏动画。
-- `src/main.ts`：播放器与浏览器旁白。
-- `tests/model.test.mjs`：解析梯度、数值差分与同步更新测试。
-
-动作设计参考 Motion Canvas 官方示例、ManimML 和 StatQuest 的直观讲解方法。脚本、计算图、配色和场景独立设计，不复制视频或项目的教学素材。依赖许可证见 THIRD_PARTY_NOTICES.md。
+切换、暂停、拖动与倍速由浏览器媒体元素和动画时间轴同步。第三方许可证见 THIRD_PARTY_NOTICES.md。
