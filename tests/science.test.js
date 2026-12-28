@@ -46,7 +46,7 @@ test("前端全部原创题答案判分", () => {
     if(q.type ==="n")assert.equal(sci.mark(q, a+100), false, q.id);
     if(q.type ==="s")assert.equal(sci.mark(q, (a+1)%q.options.length), false, q.id);
   }
-  assert.equal(n, 128);
+  assert.equal(n, 192);
 });
 
 test("PCA: 重复特征的标准化数据保留全部方差", () => {
@@ -55,7 +55,7 @@ test("PCA: 重复特征的标准化数据保留全部方差", () => {
   assert.ok(p.coords.every(x => Math.abs(x[1])<1e-9));
 });
 
-test("128 道题的三段提示均存在、无空提示", () => {
+test("192 道题的三段提示均存在、无空提示", () => {
   const vm = require("node:vm"), fs = require("node:fs");
   const sandbox = {window: {}};
   vm.runInNewContext(fs.readFileSync(require("node:path").join(__dirname, "../hints.js"), "utf8"), sandbox);
@@ -66,5 +66,5 @@ test("128 道题的三段提示均存在、无空提示", () => {
     assert.ok(h.every(s => s.trim().length>1), q.id);
     count++;
   }
-  assert.equal(count, 128);
+  assert.equal(count, 192);
 });

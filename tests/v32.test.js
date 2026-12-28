@@ -7,7 +7,7 @@ const units = window.COURSE_CATALOG.courses[0].chapters.flatMap(c => c.units);
 delete global.window;
 
 test("短关卡保留全部原始题目及唯一编号", () => {
-  assert.equal(units.length, 16);
+  assert.equal(units.length, 32);
   let count = 0;
   for(const u of units) {
     const core = Curriculum.core(u), extra = Curriculum.extra(u);
@@ -17,7 +17,7 @@ test("短关卡保留全部原始题目及唯一编号", () => {
     assert(Curriculum.transfer(u, core[0]).id !== core[0].id);
     count += core.length + extra.length;
   }
-  assert.equal(count, 128);
+  assert.equal(count, 192);
 });
 test("查看答案不增加提交、错误次数或独立成绩", () => {
   const state = State.empty();
