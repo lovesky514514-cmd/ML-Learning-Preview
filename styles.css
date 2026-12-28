@@ -3926,8 +3926,8 @@ dialog input,textarea {
 .film-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:16px 22px;border-bottom:1px solid #dfe7e2}
 .film-head h2{font-size:20px;line-height:1.35;margin:0;font-weight:750}
 .film-topic{font-size:13px;color:#60757a;font-weight:650}
-.film-stage{position:relative;background:#fdfbf5;display:grid;place-items:center;min-width:0}
-.film-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;cursor:pointer}
+.film-stage{position:relative;background:#fdfbf5;width:100%;aspect-ratio:16/9;min-width:0;overflow:hidden}
+.film-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;cursor:pointer}
 .film-start{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:14px 27px!important;border-radius:11px;background:#157e73!important;color:white!important;font-weight:750;font-size:18px;box-shadow:0 5px 0 #0c5e55,0 10px 32px #133c3538!important}
 .film-start[hidden]{display:none!important}
 .film-start:active{transform:translate(-50%,3px)}
@@ -3952,7 +3952,7 @@ dialog input,textarea {
 .film-value{font-size:17px;color:#12796d;font-variant-numeric:tabular-nums;text-align:center;font-weight:750}
 .film-range{min-width:0;width:100%;accent-color:#178377}
 .film-shell:fullscreen,.film-shell.film-expanded{background:#203b4a;display:flex;flex-direction:column;justify-content:center;margin:0;max-width:none;width:100%;border-radius:0;border:0}
-.film-shell:fullscreen .film-stage,.film-shell.film-expanded .film-stage{flex:1;min-height:0;overflow:hidden}.film-shell:fullscreen .film-canvas,.film-shell.film-expanded .film-canvas{width:auto;max-width:100%;max-height:100%;height:100%;object-fit:contain}
+.film-shell:fullscreen .film-stage,.film-shell.film-expanded .film-stage{flex:1;min-height:0;overflow:hidden;aspect-ratio:auto}.film-shell:fullscreen .film-canvas,.film-shell.film-expanded .film-canvas{width:100%;height:100%;object-fit:contain}
 .film-shell:fullscreen .film-head,.film-shell.film-expanded .film-head{background:#fff}
 .film-shell.film-expanded{position:fixed;inset:0;z-index:1000}.film-shell:fullscreen .film-explore,.film-shell.film-expanded .film-explore{display:none}
 @media(max-width:600px){

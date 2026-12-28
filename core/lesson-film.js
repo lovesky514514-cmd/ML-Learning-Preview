@@ -290,7 +290,7 @@
     const reset=button("恢复参数",()=>{pause();value=scenario.param[4];range.value=value;reading.textContent=f(value);paint();},"film-tool");param.append(label,reading,range,reset);explore.append(summary,param);
     shell.append(head,stage,subtitle,control,explore);container.append(shell);
     function fmtTime(s){const i=Math.floor(s);return Math.floor(i/60)+":"+String(i%60).padStart(2,"0");}
-    function paint(){if(disposed)return;const dpr=Math.min(2.5,root.devicePixelRatio||1),width=Math.max(1,canvas.clientWidth),height=width*H/W;
+    function paint(){if(disposed)return;const dpr=Math.min(2.5,root.devicePixelRatio||1),width=Math.min(1920,Math.max(1,Math.min(stage.clientWidth,stage.clientHeight*W/H))),height=width*H/W;
       const pw=Math.round(width*dpr),ph=Math.round(height*dpr);if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
       ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
       const frame=drawFrame(ctx,id,time,value);if(caption.textContent!==frame.cue.caption)caption.textContent=frame.cue.caption;
@@ -315,7 +315,7 @@
     shell.tabIndex=0;canvas.tabIndex=0;
     const resize=()=>paint(),visibility=()=>{if(document.hidden&&playing)pause();};
     const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;
-    if(observer)observer.observe(canvas);else root.addEventListener("resize",resize);
+    if(observer)observer.observe(stage);else root.addEventListener("resize",resize);
     document.addEventListener("visibilitychange",visibility);paint();update();
     return ()=>{pause();disposed=true;observer?.disconnect();root.removeEventListener("resize",resize);document.removeEventListener("visibilitychange",visibility);if(document.fullscreenElement===shell)document.exitFullscreen().catch(()=>{});};
   }
