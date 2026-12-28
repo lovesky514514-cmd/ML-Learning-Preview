@@ -2,7 +2,7 @@
 
 <h1 align="center">机器学习｜互动教学平台</h1>
 
-<p align="center">V3.4.2 Beta · 中文机器学习课程与可视化实验</p>
+<p align="center">V3.5.0 Beta · 中文机器学习课程与可视化实验</p>
 
 <p align="center">
   <a href="https://lovesky514514-cmd.github.io/ML-Learning-Preview/">在线体验</a> ·
@@ -26,7 +26,8 @@
 
 - 学习地图按章节跳转，自动恢复本机上次学习章节；通过关卡可直接进入下一关。
 - 实验按第 1–6 章组织，可从学习关卡直达实验，并返回对应知识点。
-- 新增 15 个实时推导演示，支持单步、自动播放、暂停及参数修改；采用原生 SVG/DOM，无额外动画依赖。
+- 15 部原创中文讲解动画：连续绘制曲线、移动样本、计算图回传及公式推导；支持播放、暂停、重播、拖动时间轴、倍速、浏览器中文旁白和参数探索。采用 Canvas 2D / requestAnimationFrame，无额外动画依赖。
+- 教学呈现参考 [StatQuest](https://www.youtube.com/@statquest) 的直观讲解方式，包括[反向传播示例](https://www.youtube.com/watch?v=IN2XmBhILt4)；脚本、示例与绘图为独立实现。
 - [独立机器学习题库（私有）](https://github.com/lovesky514514-cmd/Machine-Learning-Question-Bank) 保存题库及中文个人学习笔记索引。
 
 ## 原有算法实验

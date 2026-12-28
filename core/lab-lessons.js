@@ -8,7 +8,7 @@
     "ml-01-05":"projection","ml-01-06":"projection","ml-02-01":"fit","ml-02-02":"fit",
     "ml-02-03":"surface","ml-02-04":"train","ml-02-05":"train","ml-02-06":"plane","ml-02-07":"projection"
   };
-  const sigmoid = z => 1/(1+Math.exp(-z)), clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
+  const sigmoid = z => 1/(1+Math.exp(-z));
   const fmt = x => Number(x.toFixed(3)).toString();
   const gini = (a,b) => a+b ? 1-(a/(a+b))**2-(b/(a+b))**2 : 0;
   const softmax = xs => { const m=Math.max(...xs), es=xs.map(x=>Math.exp(x-m)), sum=es.reduce((a,b)=>a+b,0); return es.map(x=>x/sum); };
@@ -76,84 +76,7 @@
     return [associated(unit),...(extra[unit?.id]||[])].filter(Boolean);
   }
   const api={legacy,scenarios,entries,resolve,forChapter,associated,related,sigmoid,gini,softmax,metrics};
-  // 原生 SVG 只负责绘图，文本及控制由正常 DOM 提供，手机上可缩放布局。
-  function chart(container, config, stage, el){
-    container.replaceChildren();
-    const NS="http://www.w3.org/2000/svg", svg=document.createElementNS(NS,"svg");
-    svg.setAttribute("viewBox","0 0 560 280");svg.setAttribute("role","img");svg.setAttribute("aria-label","当前参数下的数学可视化");
-    function draw(tag,attrs,content){const n=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,String(v)));if(content!==undefined)n.textContent=content;svg.append(n);return n;}
-    const line=(x1,y1,x2,y2,stroke="#cfdbdf",sw=1)=>draw("line",{x1,y1,x2,y2,stroke,"stroke-width":sw});
-    const label=(x,y,value,attr={})=>draw("text",{x,y,fill:"#42566b","font-size":13,...attr},value);
-    if(config.matrix){
-      const m=config.matrix;label(300,20,"预测类别",{"text-anchor":"middle","font-weight":700});
-      ["正类","负类"].forEach((x,i)=>label(220+i*170,43,x,{"text-anchor":"middle"}));
-      ["真实正类","真实负类"].forEach((x,i)=>label(105,106+i*108,x,{"text-anchor":"end"}));
-      [["TP",m.tp],["FN",m.fn],["FP",m.fp],["TN",m.tn]].forEach(([k,v],i)=>{const x=135+i%2*170,y=55+Math.floor(i/2)*108;draw("rect",{x,y,width:160,height:94,rx:12,fill:i===0||i===3?"#d6eee5":"#f9e5df"});label(x+80,y+25,k,{"text-anchor":"middle"});label(x+80,y+66,v,{"text-anchor":"middle","font-size":29,"font-weight":700});});
-    }else if(config.tree!==undefined){
-      const left=config.tree===0;
-      line(280,90,145,165,left?"#098b80":"#d3dbe0",left?4:2);line(280,90,415,165,!left?"#098b80":"#d3dbe0",!left?4:2);
-      [[190,25,180,65,"温度 ≤ 40℃",true],[65,165,160,68,"左叶 · 0.25",left],[335,165,160,68,"右叶 · 0.75",!left]].forEach(([x,y,w,h,t,on])=>{draw("rect",{x,y,width:w,height:h,rx:12,fill:on?"#d6eee5":"#edf1f3",stroke:on?"#098b80":"#d3dbe0","stroke-width":2});label(x+w/2,y+39,t,{"text-anchor":"middle","font-weight":700});});
-      label(190,124,"是");label(367,124,"否");
-    }else if(config.bars){
-      const values=config.bars.map(b=>b[1]), lo=Math.min(0,...values),hi=Math.max(config.max||0,.01,...values),v=y=>236-(y-lo)/(hi-lo)*198,zero=v(0),space=500/values.length;
-      line(37,zero,537,zero,"#9eafb8",2);
-      config.bars.forEach(([name,val],i)=>{const x=40+i*space+space*.18,bw=space*.64, y=Math.min(v(val),zero);draw("rect",{x,y,width:bw,height:Math.max(2,Math.abs(v(val)-zero)),rx:7,fill:val<0?"#c86763":["#278d83","#7599d0","#e9ad54","#9b83c5"][i%4],opacity:i<=stage?1:.55});label(x+bw/2,val<0?Math.min(244,v(val)+15):Math.max(18,y-8),fmt(val),{"text-anchor":"middle","font-weight":700});label(x+bw/2,264,name,{"text-anchor":"middle","font-size":12});});
-    }else{
-      const [xmin,xmax,ymin,ymax]=config.bounds, px=x=>58+(x-xmin)/(xmax-xmin)*470,py=y=>236-(y-ymin)/(ymax-ymin)*199;
-      for(let i=0;i<=4;i++){const x=xmin+(xmax-xmin)*i/4,y=ymin+(ymax-ymin)*i/4;line(px(x),37,px(x),236);line(58,py(y),528,py(y));label(px(x),255,fmt(x),{"text-anchor":"middle","font-size":11});label(49,py(y)+4,fmt(y),{"text-anchor":"end","font-size":11});}
-      line(58,236,528,236,"#9eafb8",2);line(58,37,58,236,"#9eafb8",2);label(58,23,config.axis[1]);label(528,275,config.axis[0],{"text-anchor":"end"});
-      (config.curves||[config.curve]).forEach((c,i)=>draw("polyline",{points:c.map(([x,y])=>px(x)+","+py(y)).join(" "),fill:"none",stroke:i?"#dd9a42":"#278d83",opacity:stage===0?.6:1,class:"deriv-curve","stroke-width":3.5,"stroke-linejoin":"round","stroke-linecap":"round"}));
-      const [x,y]=config.point;line(px(x),236,px(x),py(y),"#dba451",2);line(58,py(y),px(x),py(y),"#dba451",2);draw("circle",{cx:px(x),cy:py(y),r:7,fill:"#e6a23d",stroke:"#fff","stroke-width":2});
-    }
-    container.append(svg);
-    if(config.curves)container.append(el("p","small deriv-legend","绿线：训练误差　橙线：验证误差（教学模拟，非实测数据）"));
-  }
-  function mount(container,id,{el,button,motion=true}){
-    const s=scenarios[id];if(!s)return ()=>{};
-    let value=s.param[4],stage=0,timer=null,disposed=false;
-    const layout=el("div","deriv-layout"),main=el("section","deriv-main"),aside=el("aside","deriv-aside");
-    const heading=el("div","deriv-title");heading.append(el("h2","",s.title),el("span","small",s.topic+" · PPT "+s.pages+" 页"));main.append(heading);
-    const diagram=el("div","deriv-diagram"),flow=el("div","deriv-flow"),steps=el("ol","deriv-steps"), controls=el("div","deriv-controls"), count=el("span","deriv-count");
-    const prev=button("上一步",()=>{stop();stage=Math.max(0,stage-1);render();},"secondary");
-    const next=button("下一步",()=>{stop();stage=Math.min(s.steps(value).length-1,stage+1);render();},"primary");
-    const play=button("自动演示",()=>{if(timer){stop();render();return;}stage=0;render();timer=setInterval(()=>{if(disposed){stop();return;}stage++;if(stage>=s.steps(value).length-1){stage=s.steps(value).length-1;stop();}render();},motion?1800:2300);render();},"secondary");
-    controls.append(prev,count,play,next);
-    main.append(diagram);
-    if(id==="backprop")main.append(flow);
-    main.append(steps,controls);
-    const param=el("section","deriv-panel"),head=el("div","deriv-param-head"),reading=el("strong","",fmt(value)),range=el("input","deriv-range");
-    range.type="range";range.min=s.param[1];range.max=s.param[2];range.step=s.param[3];range.value=value;range.setAttribute("aria-label",s.param[0]);
-    range.oninput=()=>{stop();value=Number(range.value);render();};
-    head.append(el("label","",s.param[0]),reading);
-    param.append(el("h3","","操作参数"),head,range,button("恢复初始参数",()=>{stop();value=s.param[4];range.value=value;stage=0;render();},"secondary"));
-    const note=el("section","deriv-panel deriv-note");note.append(el("h3","","本步知识点"));
-    const detail=el("div","deriv-detail");note.append(detail);
-    if(id==="backprop"){
-      const source=el("a","deriv-source","教师参考视频 · 反向传播 ↗");
-      source.href="https://www.youtube.com/watch?v=IN2XmBhILt4";source.target="_blank";source.rel="noopener noreferrer";note.append(source);
-    }
-    aside.append(param,note);layout.append(main,aside);container.append(layout);
-    function stop(){clearInterval(timer);timer=null;}
-    function render(){
-      const rows=s.steps(value);stage=clamp(stage,0,rows.length-1);reading.textContent=fmt(value);count.textContent=(stage+1)+" / "+rows.length;prev.disabled=stage===0;next.disabled=stage===rows.length-1;play.textContent=timer?"暂停":"自动演示";
-      steps.replaceChildren();rows.forEach(([label,formula,result],i)=>{const li=el("li","deriv-step "+(i===stage?"current":i<stage?"done":"pending"));const b=button(String(i+1),()=>{stop();stage=i;render();},"deriv-step-index");b.setAttribute("aria-label","跳至步骤 "+(i+1));li.append(b,el("div","deriv-step-body"));li.lastChild.append(el("strong","",label),el("div","deriv-formula",i<=stage?formula:"尚未展开"));if(i<=stage)li.append(el("b","deriv-result",result));steps.append(li);});
-      detail.replaceChildren(el("strong","",rows[stage][0]),el("p","deriv-formula",rows[stage][1]),el("b","deriv-result",rows[stage][2]));
-      if(id==="backprop"){
-        // 前向计算从左向右，反传局部导数从右向左；当前计算节点保持高亮。
-        const active=stage===0?1:stage===1?2:stage===2?1:0;
-        flow.replaceChildren();
-        flow.append(el("span","deriv-flow-caption",stage<2?"前向计算 →":"← 梯度回传"));
-        const nodes=el("div","deriv-flow-nodes");
-        [["权重 w",fmt(value)],["预测 ŷ",fmt(2*value)],["损失 L",fmt((2*value-5)**2/2)]].forEach(([label,num],i)=>{
-          if(i)nodes.append(el("span","deriv-flow-arrow",stage<2?"→":"←"));
-          const node=el("div","deriv-flow-node"+(active===i?" active":""));
-          node.append(el("small","",label),el("b","",num));nodes.append(node);
-        });flow.append(nodes);
-      }
-      chart(diagram,s.plot(value),stage,el);
-    }
-    render();return ()=>{disposed=true;stop();};
-  }
-  api.mount=mount;
+  // 播放器与计算模型分离，切换实验由播放器清理动画和旁白。
+  api.mount=(container,id,options)=>root.LessonFilm.mount(container,id,scenarios[id],options);
   if(typeof module!=="undefined")module.exports=api;else root.LabLessons=api;
 })(typeof window==="undefined"?globalThis:window);
