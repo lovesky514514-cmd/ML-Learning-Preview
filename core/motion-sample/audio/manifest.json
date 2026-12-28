@@ -1,0 +1,75 @@
+{
+  "duration": 118.0,
+  "cues": [
+    {
+      "cue": 1,
+      "start": 0,
+      "end": 10,
+      "speech_seconds": 6.713,
+      "rms": 0.14086
+    },
+    {
+      "cue": 2,
+      "start": 10,
+      "end": 21,
+      "speech_seconds": 7.583,
+      "rms": 0.13649
+    },
+    {
+      "cue": 3,
+      "start": 21,
+      "end": 32,
+      "speech_seconds": 8.477,
+      "rms": 0.12034
+    },
+    {
+      "cue": 4,
+      "start": 32,
+      "end": 43,
+      "speech_seconds": 8.812,
+      "rms": 0.09502
+    },
+    {
+      "cue": 5,
+      "start": 43,
+      "end": 56,
+      "speech_seconds": 9.764,
+      "rms": 0.11026
+    },
+    {
+      "cue": 6,
+      "start": 56,
+      "end": 70,
+      "speech_seconds": 10.101,
+      "rms": 0.15764
+    },
+    {
+      "cue": 7,
+      "start": 70,
+      "end": 83,
+      "speech_seconds": 9.961,
+      "rms": 0.15695
+    },
+    {
+      "cue": 8,
+      "start": 83,
+      "end": 96,
+      "speech_seconds": 8.336,
+      "rms": 0.17156
+    },
+    {
+      "cue": 9,
+      "start": 96,
+      "end": 108,
+      "speech_seconds": 10.892,
+      "rms": 0.16297
+    },
+    {
+      "cue": 10,
+      "start": 108,
+      "end": 118,
+      "speech_seconds": 8.799,
+      "rms": 0.12038
+    }
+  ]
+}
