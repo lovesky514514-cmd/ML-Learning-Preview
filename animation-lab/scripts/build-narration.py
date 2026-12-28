@@ -6,11 +6,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import imageio_ffmpeg
 import numpy as np
 import sherpa_onnx
 import soundfile as sf
 
 ROOT = Path(__file__).resolve().parents[1]
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 parser = argparse.ArgumentParser()
 parser.add_argument("model_dir", type=Path)
 args = parser.parse_args()
@@ -57,7 +59,7 @@ with tempfile.TemporaryDirectory() as scratch:
         peak = float(np.max(np.abs(samples)))
         assert peak > .02
         samples = samples * (.85 / peak)
-        available = end-start-.25
+        available = end-start-.55
         raw = len(samples)/rate
         if raw > available:
             tempo = raw/available
@@ -65,7 +67,7 @@ with tempfile.TemporaryDirectory() as scratch:
             input_wav = scratch / "cue.wav"
             result_wav = scratch / "fit.wav"
             sf.write(input_wav, samples, rate)
-            subprocess.run(["ffmpeg","-y","-v","error","-i",str(input_wav),
+            subprocess.run([FFMPEG,"-y","-v","error","-i",str(input_wav),
                             "-af",f"atempo={tempo:.6f}",str(result_wav)],check=True)
             samples, sr = sf.read(result_wav, dtype="float32")
             assert sr == rate
@@ -78,9 +80,11 @@ with tempfile.TemporaryDirectory() as scratch:
     wav = scratch / "narration.wav"
     sf.write(wav, track, rate)
     mp3 = output / "narration.mp3"
-    subprocess.run(["ffmpeg","-y","-v","error","-i",str(wav),"-codec:a","libmp3lame","-b:a","80k",str(mp3)],check=True)
-    duration = float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration",
-                     "-of","default=noprint_wrappers=1:nokey=1",str(mp3)],text=True))
+    subprocess.run([FFMPEG,"-y","-v","error","-i",str(wav),"-codec:a","libmp3lame","-b:a","80k",str(mp3)],check=True)
+    # 解码 MP3 检查音轨的实际采样数量，避免依赖系统 ffprobe。
+    decoded = subprocess.check_output([FFMPEG,"-v","error","-i",str(mp3),
+                                      "-f","s16le","-ac","1","-ar",str(rate),"-"])
+    duration = len(decoded)/(2*rate)
     assert abs(duration-118)<.2
     assert mp3.stat().st_size>100000
     print(json.dumps({"duration":duration,"bytes":mp3.stat().st_size,"cues":report},ensure_ascii=False,indent=2))

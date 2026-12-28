@@ -21,10 +21,10 @@ jobs:
         run: node --test tests/*.test.*
       - name: Prepare local speech engine
         run: |
-          python -m pip install sherpa-onnx==1.13.3 soundfile numpy
+          python -m pip install sherpa-onnx==1.13.3 soundfile==0.14.0 numpy==2.4.6 imageio-ffmpeg==0.6.0
           curl --fail --location --retry 3 -o /tmp/melo.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-melo-tts-zh_en.tar.bz2
           tar -xf /tmp/melo.tar.bz2 -C /tmp
-          ffmpeg -version
+          python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())'
       - name: Generate and verify the Mandarin audio track
         run: python animation-lab/scripts/build-narration.py /tmp/vits-melo-tts-zh_en
       - name: Build animation
@@ -45,7 +45,7 @@ jobs:
         run: |
           cd animation-lab
           npm install --no-save --package-lock=false playwright
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
           cd ..
           python -m http.server 8080 --bind 127.0.0.1 >/tmp/learning-http.log 2>&1 &
           node animation-lab/tests/browser.mjs
