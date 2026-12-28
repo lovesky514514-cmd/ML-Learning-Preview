@@ -3922,13 +3922,13 @@ dialog input,textarea {
 .trail-section[data-chapter="06"]{--chapter:#668443;--chapter-deep:#506735;--trail:#d5e0be}
 @media(max-width:540px){.trail-banner{flex-wrap:wrap;gap:8px}.trail-banner>div:first-child{flex:1 0 100%}.trail-banner .chapter-lab-link{margin-left:0}.trail-banner .chapter-progress{margin-left:auto}}
 /* 连续讲解播放器：科学绘图、字幕和控制保持同一阅读顺序。 */
-.film-shell{width:min(100%,1140px);margin:14px auto 24px;border:1px solid #d1ded8;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 5px 14px #203b4a0b;color:#203b4a}
-.film-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:16px 22px;border-bottom:1px solid #dfe7e2}
+.film-shell{width:min(100%,1140px);max-width:min(1140px,max(560px,calc((100dvh - 410px)*16 / 9)));margin:10px auto 24px;scroll-margin-top:88px;border:1px solid #d1ded8;border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 5px 14px #203b4a0b;color:#203b4a}
+.film-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:10px 18px;border-bottom:1px solid #dfe7e2}
 .film-head h2{font-size:20px;line-height:1.35;margin:0;font-weight:750}
 .film-topic{font-size:13px;color:#60757a;font-weight:650}
 .film-stage{position:relative;background:#fdfbf5;width:100%;aspect-ratio:16/9;min-width:0;overflow:hidden}
 .film-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;cursor:pointer}
-.film-start{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:14px 27px!important;border-radius:11px;background:#157e73!important;color:white!important;font-weight:750;font-size:18px;box-shadow:0 5px 0 #0c5e55,0 10px 32px #133c3538!important}
+.film-start{position:absolute;bottom:9%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:14px 27px!important;border-radius:11px;background:#157e73!important;color:white!important;font-weight:750;font-size:18px;box-shadow:0 5px 0 #0c5e55,0 10px 32px #133c3538!important}
 .film-start[hidden]{display:none!important}
 .film-start:active{transform:translate(-50%,3px)}
 .film-subtitle{min-height:66px;display:grid;place-items:center;padding:12px 24px;background:#203b4a;color:#fff}
@@ -3955,8 +3955,13 @@ dialog input,textarea {
 .film-shell:fullscreen .film-stage,.film-shell.film-expanded .film-stage{flex:1;min-height:0;overflow:hidden;aspect-ratio:auto}.film-shell:fullscreen .film-canvas,.film-shell.film-expanded .film-canvas{width:100%;height:100%;object-fit:contain}
 .film-shell:fullscreen .film-head,.film-shell.film-expanded .film-head{background:#fff}
 .film-shell.film-expanded{position:fixed;inset:0;z-index:1000}.film-shell:fullscreen .film-explore,.film-shell.film-expanded .film-explore{display:none}
+@media(min-width:1150px){
+ .film-nav{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:6px 12px;padding-bottom:8px;margin-bottom:9px}
+ .film-nav .experiment-nav-head{min-width:0}.film-nav .experiment-nav-tabs{justify-content:flex-end;align-items:center}
+ .film-nav .experiment-context{grid-column:1/-1}
+}
 @media(max-width:600px){
- .film-shell{margin:10px 0 18px;border-radius:12px}.film-head{padding:11px 12px}.film-head h2{font-size:17px}.film-topic{font-size:12px}
+ .film-shell{max-width:100%;margin:10px 0 18px;border-radius:12px}.film-head{padding:11px 12px}.film-head h2{font-size:17px}.film-topic{font-size:12px}
  .film-subtitle{min-height:85px;padding:9px 12px}.film-caption{font-size:15px}
  .film-controls{padding:9px 11px 11px}.film-toolbar{gap:6px}.film-toolbar .film-spacer{display:none}
  .film-play,.film-tool,.film-speed{font-size:12px;padding:8px 9px;min-height:35px}.film-play{min-width:70px}.film-clock{font-size:12px;margin-left:auto}

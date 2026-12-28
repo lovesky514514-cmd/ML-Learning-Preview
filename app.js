@@ -701,7 +701,7 @@
         (enabledChapters().some(ch=>ch.id===chapter)?chapter:currentChapter());
       const list=LabLessons.forChapter(selectedChapter);
       const selected=requested || list[0];
-      const navigation=el("section","experiment-nav");
+      const navigation=el("section","experiment-nav"+(selected&&!selected.legacy?" film-nav":""));
       const chooser=el("div","experiment-nav-head"), select=el("select","chapter-select");
       select.setAttribute("aria-label","实验所属章节");
       for(const ch of enabledChapters()){const o=el("option","","第 "+Number(ch.id)+" 章 · "+ch.title);o.value=ch.id;select.append(o);}

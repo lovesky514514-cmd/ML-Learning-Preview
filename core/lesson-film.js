@@ -303,7 +303,7 @@
     function update(){play.textContent=playing?"Ⅱ 暂停":time>=duration?"▶ 重播":"▶ 播放";overlay.hidden=playing||time>0;voice.textContent=canSpeak?(voiceEnabled?"旁白：开":"旁白：关"):"仅字幕";voice.setAttribute("aria-pressed",String(canSpeak&&voiceEnabled));shell.dataset.playing=String(playing);}
     function tick(now){if(disposed||!playing)return;const dt=last?Math.min((now-last)/1000,.2):0;last=now;time=Math.min(duration,time+dt*speed);const st=paint();
       if(time>=duration){pause();return;}speak(st);raf=root.requestAnimationFrame(tick);}
-    function start(){if(disposed||playing)return;if(time>=duration)time=0;playing=true;last=0;update();const frame=paint();speak(frame);raf=root.requestAnimationFrame(tick);}
+    function start(){if(disposed||playing)return;if(time>=duration)time=0;playing=true;last=0;update();if(shell.getBoundingClientRect().top<65||control.getBoundingClientRect().bottom>root.innerHeight)shell.scrollIntoView({block:"start",behavior:"instant"});const frame=paint();speak(frame);raf=root.requestAnimationFrame(tick);}
     function pause(){playing=false;root.cancelAnimationFrame(raf);raf=0;last=0;stopVoice();update();}
     function toggle(){playing?pause():start();}
     function seek(t){time=clamp(t,0,duration);last=0;stopVoice();const st=paint();if(playing)speak(st);update();}
