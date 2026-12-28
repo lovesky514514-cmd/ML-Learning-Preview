@@ -16,11 +16,31 @@ stage.finalBuffer.setAttribute('role','img');
 stageHost.prepend(stage.finalBuffer);
 const player=new Player(project,settings,{loop:false,muted:true},0);
 let ready=false,playing=false,current=0,duration=DURATION,enabled=true,started=false;
-let audioPending=false,audioFailed=false;
+let audioPending=false,audioFailed=false,visualReady=false,audioReady=false;
+let audioUrl:string|null=null;
 const status=$('voice-status');
 // 旁白为固定时间轴音频，不依赖系统是否安装了中文语音。
+function exposeControls(){
+ if(ready||!visualReady||(!audioReady&&!audioFailed))return;
+ ready=true;loading.hidden=true;start.disabled=play.disabled=restart.disabled=seek.disabled=false;
+ document.body.dataset.ready="true";
+}
 function audioIssue(){
  audioFailed=true;status.hidden=false;status.textContent="旁白暂时无法播放，点击旁白按钮重试。";
+ exposeControls();
+}
+// 整段 MP3 约 1.2 MB，预加载为 Blob，避免服务器 Range 支持差异导致拖动失败。
+async function loadNarration(){
+ try{
+  const rsp=await fetch(new URL("./audio/narration.mp3",document.baseURI),{cache:"force-cache"});
+  if(!rsp.ok)throw Error("音轨加载失败");
+  const data=await rsp.blob();
+  if(data.size<100000)throw Error("音轨不完整");
+  if(audioUrl)URL.revokeObjectURL(audioUrl);
+  audioUrl=URL.createObjectURL(data);
+  narration.src=audioUrl;
+  narration.load();
+ }catch{audioIssue();}
 }
 function stopVoice(){narration.pause();}
 function alignVoice(force=false){
@@ -30,7 +50,7 @@ function alignVoice(force=false){
  }
 }
 function speak(force=false){
- if(!enabled||!playing||audioFailed)return;
+ if(!enabled||!playing||audioFailed||!audioReady)return;
  alignVoice(force);
  if(!narration.paused||audioPending)return;
  audioPending=true;
@@ -42,7 +62,8 @@ function speak(force=false){
  }).finally(()=>{audioPending=false;});
 }
 narration.addEventListener("error",audioIssue);
-narration.addEventListener("loadedmetadata",()=>alignVoice(true));
+narration.addEventListener("loadedmetadata",()=>{audioReady=true;alignVoice(true);exposeControls();if(playing)speak(true);});
+void loadNarration();
 function timeStr(t:number){const s=Math.floor(t);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function renderControls(){
  const index=beats.findIndex(b=>current<b[1]);const cue=index<0?beats.length-1:index;
@@ -55,10 +76,10 @@ function renderControls(){
 }
 player.onRender.subscribe(async()=>{
  await stage.render(player.playback.currentScene,player.playback.previousScene);
- if(!ready){ready=true;loading.hidden=true;start.disabled=play.disabled=restart.disabled=seek.disabled=false;document.body.dataset.ready='true';}
+ if(!visualReady){visualReady=true;exposeControls();}
 });
 player.onDurationChanged.subscribe(frames=>{if(frames>0){duration=frames/settings.fps;seek.max=String(duration);renderControls();}});
-player.onFrameChanged.subscribe(frame=>{current=Math.min(duration,frame/settings.fps);renderControls();});
+player.onFrameChanged.subscribe(frame=>{current=Math.min(duration,frame/settings.fps);if(!playing&&audioReady)alignVoice();renderControls();});
 player.onStateChanged.subscribe(s=>{playing=!s.paused;if(!playing)stopVoice();renderControls();});
 function toggle(force?:boolean){
  if(!ready)return;
@@ -79,7 +100,7 @@ function jump(t:number){
 start.addEventListener('click',()=>toggle(true));play.addEventListener('click',()=>toggle());restart.addEventListener('click',()=>{jump(0);toggle(true);});seek.addEventListener('input',()=>jump(Number(seek.value)));stage.finalBuffer.addEventListener('click',()=>toggle());
 speed.addEventListener('change',()=>{player.setSpeed(Number(speed.value));alignVoice(true);});
 voice.addEventListener('click',()=>{
- if(audioFailed){audioFailed=false;enabled=true;narration.load();}
+ if(audioFailed){audioFailed=false;enabled=true;audioReady=false;void loadNarration();}
  else enabled=!enabled;
  voice.setAttribute('aria-pressed',String(enabled));voice.textContent=enabled?'旁白：开':'旁白：关';
  if(enabled)speak(true);else{stopVoice();status.hidden=true;}
@@ -88,7 +109,7 @@ voice.addEventListener('click',()=>{
 $('full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if($('theater').requestFullscreen)await $('theater').requestFullscreen();else{status.hidden=false;status.textContent='当前浏览器不支持元素全屏，可以旋转手机横屏观看。';}}catch{status.hidden=false;status.textContent='当前浏览器未允许全屏。';}});
 document.querySelectorAll<HTMLButtonElement>('.moments button').forEach(b=>b.addEventListener('click',()=>jump(Number(b.dataset.time))));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)player.togglePlayback(false);});
-window.addEventListener('pagehide',()=>{stopVoice();player.deactivate();});
+window.addEventListener('pagehide',()=>{stopVoice();if(audioUrl)URL.revokeObjectURL(audioUrl);player.deactivate();});
 renderControls();
 
 if(embedded){

@@ -15,13 +15,14 @@ try{
  });
  const duration=await frame.locator("#narration-track").evaluate(a=>a.duration);
  assert.ok(Math.abs(duration-118)<.2);
+ assert.equal(await frame.locator('#narration-track').evaluate(a=>a.muted||a.volume===0),false);
  await frame.locator("#play").click();
  await frame.locator("#narration-track").evaluate(a=>{if(!a.paused)throw Error("暂停未同步");});
  await frame.locator(".moments button[data-time='43']").click();
  await frame.locator("#narration-track").evaluate(async a=>{
   const deadline=Date.now()+10000;
   while(Math.abs(a.currentTime-43)>.5&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));
-  if(Math.abs(a.currentTime-43)>.5)throw Error("音轨跳转未同步");
+  if(Math.abs(a.currentTime-43)>.5)throw Error("音轨跳转未同步: "+JSON.stringify({time:a.currentTime,seekable:a.seekable.length?a.seekable.end(a.seekable.length-1):0,ready:a.readyState,visual:document.body.dataset.elapsed}));
  });
  await page.locator("button").filter({hasText:"参数实验"}).click();
  assert.equal(await page.locator(".backprop-frame").count(),0);
